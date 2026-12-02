@@ -4,21 +4,14 @@ import { Link } from "react-router-dom";
 import { resolveImage } from "../../utils/ImageLoader";
 import { getPriceLabel, hasGroupDeal } from "../../utils/tourHelpers";
 import { useCurrency } from "../../utils/currency";
-
+import { MAX_GUESTS } from "../Booking/BookingConstants.js";
+import BookingDrawer from "./BookingDrawer.jsx";
 const FALLBACK_IMG = "/images/content/random/1.webp";
 
 // Quick view: how long each gallery image stays up (also the length of its slow left→right pan)
 const AUTO_ADVANCE_MS = 6000;
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
-
-const getItemText = (item) => {
-  if (!item) return "";
-  return typeof item === "string" ? item : item.text || item.name || item.title || "";
-};
-
-const toList = (value) =>
-  (Array.isArray(value) ? value : []).map(getItemText).filter(Boolean);
 
 // "wine-routes" → "Wine routes", "multi_day" → "Multi day"
 const formatLabel = (value) => {
@@ -43,6 +36,26 @@ const getReviewCount = (tour) => {
 
 const hasPickup = (tour) =>
   Array.isArray(tour?.pickupOptions) && tour.pickupOptions.length > 0;
+
+// Today as YYYY-MM-DD in the visitor's local time (used as the date picker minimum)
+const todayISO = () => {
+  const d = new Date();
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000)
+    .toISOString()
+    .slice(0, 10);
+};
+
+// "2026-12-03" → "Thu, Dec 3"
+const formatPickedDate = (iso) => {
+  if (!iso) return "";
+  const d = new Date(`${iso}T00:00:00`);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleDateString("en-ZA", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+  });
+};
 
 // ─── Tour reference validation ───────────────────────────────────────────────
 // Reviews are only accepted with a valid tour reference: "TOUR-" followed by
@@ -142,6 +155,27 @@ const UsersIcon = ({ className = "h-3.5 w-3.5" }) => (
   </svg>
 );
 
+const PersonIcon = ({ className = "h-5 w-5" }) => (
+  <svg {...iconProps} className={className}>
+    <circle cx="12" cy="8" r="4" />
+    <path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1" />
+  </svg>
+);
+
+const CalendarIcon = ({ className = "h-5 w-5" }) => (
+  <svg {...iconProps} className={className}>
+    <rect x="3" y="5" width="18" height="16" rx="3" />
+    <path d="M16 3v4M8 3v4M3 10h18" />
+  </svg>
+);
+
+const TagIcon = ({ className = "h-3.5 w-3.5" }) => (
+  <svg {...iconProps} className={className}>
+    <path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z" />
+    <circle cx="7.5" cy="7.5" r="1.2" />
+  </svg>
+);
+
 const CarIcon = ({ className = "h-3.5 w-3.5" }) => (
   <svg {...iconProps} className={className}>
     <path d="M5 17h14M6 17l1.5-6h9L18 17M7 17v2M17 17v2" />
@@ -197,7 +231,15 @@ const CollapseIcon = ({ className = "h-4 w-4" }) => (
 
 const ChevronIcon = ({ dir = "right", className = "h-5 w-5" }) => (
   <svg {...iconProps} strokeWidth={2.5} className={className}>
-    <path d={dir === "left" ? "m15 5-7 7 7 7" : "m9 5 7 7-7 7"} />
+    <path
+      d={
+        dir === "left"
+          ? "m15 5-7 7 7 7"
+          : dir === "down"
+            ? "m6 9 6 6 6-6"
+            : "m9 5 7 7-7 7"
+      }
+    />
   </svg>
 );
 
@@ -686,52 +728,97 @@ export function TourCard({ tour, onOpen, onSubmitReview }) {
   );
 }
 
-// ─── Quick view (mini details) ───────────────────────────────────────────────
+// ─── Gallery from src/assets/images/tours/{type}/{tour-name}/{n}.webp ───────
+// eager + ?url gives the REAL (hashed) URL for every file, so it works in
+// production too. (Vite 4: replace `query: "?url"` with `as: "url"`.)
+const TOUR_IMAGE_URLS = import.meta.glob("/src/assets/images/tours/**/*.webp", {
+  eager: true,
+  query: "?url",
+  import: "default",
+});
+const MAX_GALLERY_IMAGES = 6;
 
-export function TourQuickView({ tour, onClose, onBook, onSubmitReview }) {
-  const { amount, note } = getPriceLabel(tour);
-  const { format, isBase } = useCurrency();
+const normPath = (p) =>
+  String(p || "").replace(/\\/g, "/").split(/[?#]/)[0].toLowerCase();
 
-  const rating = getRating(tour);
-  const reviewCount = getReviewCount(tour);
-  const typeLabel = formatLabel(tour.type);
+// Same file → same key, however the path was written
+// ("type/name/1.webp" or "/src/assets/images/tours/type/name/1.webp")
+const fileKey = (p) => {
+  const n = normPath(p);
+  const m = n.match(/tours\/(.+)$/);
+  return m ? m[1] : n.split("/").slice(-3).join("/");
+};
 
-  const highlights = toList(tour.highlights).slice(0, 4);
+const dirOf = (p) => normPath(p).split("/").slice(0, -1).join("/");
+const imageOrder = (p) => Number(normPath(p).match(/(\d+)\.webp$/)?.[1] ?? 0);
 
-  const included = toList(tour.included);
-  const shownIncluded = included.slice(0, 6);
-  const moreIncluded = included.length - shownIncluded.length;
+// Exact folder match only: never "table-mountain" ⊂ "table-mountain-sunset"
+function getTourFolderImages(tour) {
+  const entries = Object.entries(TOUR_IMAGE_URLS).map(([path, url]) => ({
+    path,
+    url,
+    dir: dirOf(path),
+  }));
 
-  // Quick facts (only shows the ones this tour actually has)
-  const facts = [
-    tour.duration && { icon: <ClockIcon className="h-4 w-4" />, label: "Duration", value: tour.duration },
-    tour.location && { icon: <PinIcon className="h-4 w-4" />, label: "Location", value: tour.location },
-    tour.arrangements?.operatingTime && {
-      icon: <ClockIcon className="h-4 w-4" />,
-      label: "Operating time",
-      value: tour.arrangements.operatingTime,
-    },
-    Number(tour.minPeople) > 1 && {
-      icon: <UsersIcon className="h-4 w-4" />,
-      label: "Minimum group",
-      value: `${Number(tour.minPeople)} people`,
-    },
-    hasPickup(tour) && {
-      icon: <CarIcon className="h-4 w-4" />,
-      label: "Pickup",
-      value: "Available",
-    },
+  const slug = String(tour?.slug || "").toLowerCase();
+  const heroDir = dirOf(tour?.image);
+  const heroTail = heroDir.split("/").slice(-2).join("/"); // "type/name"
+  const heroName = heroDir.split("/").pop();
+
+  const attempts = [
+    heroTail.includes("/") ? (e) => e.dir.endsWith(`/${heroTail}`) : null,
+    slug ? (e) => e.dir.split("/").pop() === slug : null,
+    heroName ? (e) => e.dir.split("/").pop() === heroName : null,
   ].filter(Boolean);
 
-  // ── Gallery Logic ────────────────────────────────────────────────────────
+  for (const test of attempts) {
+    const hit = entries.filter(test);
+    if (hit.length) return hit.sort((a, b) => imageOrder(a.path) - imageOrder(b.path));
+  }
+  return [];
+}
+
+// ─── Quick view: sticky header + gallery (left) + embedded BookingDrawer (right)
+// `onBook` is no longer used: payment happens inside BookingDrawer.
+
+export function TourQuickView({
+  tour,
+  onClose,
+  onSubmitReview,
+  onPrevTour,
+  onNextTour,
+  tourPosition, // { index, total } (optional): shows the prev/next control
+}) {
+  const { amount, note } = getPriceLabel(tour);
+  const { format } = useCurrency();
+
+  // galleryImages holds FINAL, ready-to-use URLs (no resolveImage needed below)
   const galleryImages = useMemo(() => {
-    const imgs = [tour.image, ...(tour.images || [])].filter(Boolean);
-    if (tour.stops) {
-      tour.stops.forEach((s) => {
-        if (s.images && s.images.length) imgs.push(...s.images);
-      });
+    const seen = new Set();
+    const out = [];
+    const add = (src, key) => {
+      if (!src) return;
+      const k = key || fileKey(src);
+      if (seen.has(k) || seen.has(src)) return;
+      seen.add(k);
+      seen.add(src);
+      out.push(src);
+    };
+
+    const folder = getTourFolderImages(tour);
+    if (folder.length) {
+      // The folder is the source of truth (1.webp, 2.webp, ...) and already
+      // includes the hero image.
+      folder.forEach((e) => add(e.url, fileKey(e.path)));
+    } else {
+      add(resolveImage(tour.image), fileKey(tour.image));
+      (tour.images || []).forEach((i) => add(resolveImage(i), fileKey(i)));
     }
-    return [...new Set(imgs)].slice(0, 6); // Ensure unique, limit to 6
+    (tour.stops || []).forEach((s) =>
+      (s.images || []).forEach((i) => add(resolveImage(i), fileKey(i))),
+    );
+
+    return out.slice(0, MAX_GALLERY_IMAGES);
   }, [tour]);
 
   const [activeIndex, setActiveIndex] = useState(0);
@@ -743,14 +830,47 @@ export function TourQuickView({ tour, onClose, onBook, onSubmitReview }) {
   galleryLenRef.current = galleryImages.length;
   const stripRef = useRef(null);
 
+  // Prev/next tour reuses this instance: start from the first image, collapsed
+  useEffect(() => {
+    setActiveIndex(0);
+    setExpanded(false);
+  }, [tour]);
+
+  // Navigating to the full tour page: the modal STAYS open and the page-transition
+  // curtain (z-index above the modal) slides over it. The curtain holds until the
+  // new page is ready, then reveals. While navigating we only block backdrop /
+  // Escape closes. The route change unmounts this component under the curtain;
+  // the timer only re-enables closing if navigation never happens.
+  const [navigating, setNavigating] = useState(false);
+  const navigatingRef = useRef(false);
+  navigatingRef.current = navigating;
+  const leaveTimer = useRef(null);
+  useEffect(() => () => clearTimeout(leaveTimer.current), []);
+
+  const startLeaving = () => {
+    setNavigating(true);
+    clearTimeout(leaveTimer.current);
+    leaveTimer.current = setTimeout(() => setNavigating(false), 5000);
+  };
+
+  // Capture-phase listener on the overlay: catches internal <a> clicks from
+  // anywhere inside the modal, including the embedded BookingDrawer.
+  const handleNavCapture = (e) => {
+    // new-tab / modified clicks leave this page open
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    const a = e.target?.closest?.("a[href]");
+    if (!a || a.target === "_blank" || a.hasAttribute("download")) return;
+    const href = a.getAttribute("href") || "";
+    if (!href.startsWith("/") || href.startsWith("//")) return; // internal routes only
+    startLeaving();
+  };
+
   const goNext = () => setActiveIndex((i) => (i + 1) % galleryImages.length);
   const goPrev = () =>
     setActiveIndex((i) => (i - 1 + galleryImages.length) % galleryImages.length);
   const [liked, toggleLike] = useTourLike(tour);
   const [reviewOpen, setReviewOpen] = useState(false);
 
-  // Auto-skip to the next image every AUTO_ADVANCE_MS. Changing image (auto or
-  // manual) restarts the timer. Paused while the review form is open.
   useEffect(() => {
     if (galleryImages.length < 2 || reviewOpen) return undefined;
     const t = setTimeout(
@@ -760,15 +880,13 @@ export function TourQuickView({ tour, onClose, onBook, onSubmitReview }) {
     return () => clearTimeout(t);
   }, [activeIndex, galleryImages.length, reviewOpen]);
 
-  // Preload the next image so the swap is instant
   useEffect(() => {
     if (galleryImages.length < 2) return;
     const next = galleryImages[(activeIndex + 1) % galleryImages.length];
     const im = new Image();
-    im.src = resolveImage(next);
+    im.src = next;
   }, [activeIndex, galleryImages]);
 
-  // Keep the active thumbnail in view
   useEffect(() => {
     const c = stripRef.current;
     const el = c?.children?.[activeIndex];
@@ -780,7 +898,6 @@ export function TourQuickView({ tour, onClose, onBook, onSubmitReview }) {
     }
   }, [activeIndex]);
 
-  // Lock page scroll + Escape to close
   useEffect(() => {
     const html = document.documentElement.style.overflow;
     const body = document.body.style.overflow;
@@ -788,9 +905,8 @@ export function TourQuickView({ tour, onClose, onBook, onSubmitReview }) {
     document.body.style.overflow = "hidden";
     window.lenis?.stop?.();
     const onKey = (e) => {
-      // The review form (if open) handles its own keys first.
+      if (navigatingRef.current) return;
       if (document.querySelector('[aria-label^="Leave a review for"]')) return;
-      // ← / → change image while the image is expanded
       if (
         expandedRef.current &&
         galleryLenRef.current > 1 &&
@@ -802,7 +918,6 @@ export function TourQuickView({ tour, onClose, onBook, onSubmitReview }) {
         return;
       }
       if (e.key !== "Escape") return;
-      // Expanded image view closes first, then the modal.
       if (expandedRef.current) {
         setExpanded(false);
         return;
@@ -820,410 +935,325 @@ export function TourQuickView({ tour, onClose, onBook, onSubmitReview }) {
 
   if (typeof document === "undefined") return null;
 
-  // Rendered into <body> with a z-index above the navbar (z-[9990]) so the
-  // popup — and its close button — is never covered.
+  const circleBtn =
+    "flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-neutral-800 shadow-md transition hover:bg-white active:scale-90";
+
   return createPortal(
     <div
-      className="fixed inset-0 z-[100000] flex items-end justify-center bg-black/60 px-0 pt-[max(2.5rem,env(safe-area-inset-top))] backdrop-blur-sm sm:items-center sm:px-4 sm:pb-8 sm:pt-16"
-      onClick={onClose}
+      className="fixed inset-0 flex items-end justify-center bg-black/60 px-0 pt-[max(2.5rem,env(safe-area-inset-top))] backdrop-blur-sm sm:items-center sm:px-4 sm:pb-6 sm:pt-16 xl:px-8"
+      onClick={navigating ? undefined : onClose}
+      onClickCapture={handleNavCapture}
+      style={{ zIndex: 100000 }}
       role="dialog"
       aria-modal="true"
       aria-label={tour.title}
     >
+      {/* Card: fixed height so inner areas can scroll on mobile */}
       <div
-        className="relative flex max-h-[95dvh] w-full max-w-5xl flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:h-[85dvh] sm:max-h-[85dvh] sm:flex-row sm:rounded-3xl"
+        className="relative flex h-[92dvh] w-full max-w-5xl flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:h-[85dvh] sm:rounded-3xl lg:max-w-6xl xl:h-[90dvh] xl:max-w-[88rem] 2xl:max-w-[100rem]"
         style={{ animation: "tourQvIn 0.32s cubic-bezier(0.16,1,0.3,1) both" }}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Close Button (Absolute to Modal) */}
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close details"
-          className="absolute right-3 top-3 z-50 flex h-11 w-11 items-center justify-center rounded-full bg-white text-lg font-bold text-neutral-800 shadow-lg ring-1 ring-black/10 transition hover:bg-neutral-100 active:scale-95 sm:right-4 sm:top-4 sm:h-10 sm:w-10"
-        >
-          ✕
-        </button>
-
-        {/* ── LEFT COLUMN: IMAGE & GALLERY ─────────────────────────── */}
-        {/* Click the image to expand it across the whole modal (details collapse
-            away); click again to bring them back. */}
-        <div
-          className={`relative flex w-full shrink-0 flex-col bg-neutral-100 transition-[width] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${expanded ? "sm:w-full lg:w-full" : "sm:w-[45%] lg:w-1/2"
-            }`}
-        >
-          {/* Main Image */}
-          <div
-            className={`relative w-full overflow-hidden bg-neutral-900 transition-[height] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] sm:h-auto sm:min-h-0 sm:flex-1 ${expanded ? "h-[70dvh]" : "h-64"
-              }`}
-          >
-            {/* Blurred backdrop (shows around the full image when expanded) */}
-            <img
-              key={`bg-${activeIndex}`}
-              src={resolveImage(activeImage)}
-              alt=""
-              aria-hidden="true"
-              className="absolute inset-0 h-full w-full scale-125 object-cover opacity-70 blur-2xl"
-              style={{ animation: "tourQvFade 0.6s ease-out" }}
-              onError={(e) => {
-                e.currentTarget.src = FALLBACK_IMG;
-              }}
-            />
-
-            {/* Expanded: the full, uncropped image */}
-            <img
-              key={`full-${activeIndex}`}
-              src={resolveImage(activeImage)}
-              alt=""
-              aria-hidden="true"
-              className={`absolute inset-0 h-full w-full object-contain transition-opacity duration-500 ${expanded ? "opacity-100" : "opacity-0"
-                }`}
-              style={expanded ? { animation: "tourQvFade 0.6s ease-out" } : undefined}
-              onError={(e) => {
-                e.currentTarget.src = FALLBACK_IMG;
-              }}
-            />
-
-            {/* Collapsed: fills the box and slowly pans across the photo, left → right */}
-            <img
-              key={`pan-${activeIndex}`}
-              src={resolveImage(activeImage)}
-              alt={tour.title}
-              className={`qv-pan absolute inset-0 h-full w-full object-cover transition-opacity duration-500 ${expanded ? "opacity-0" : "opacity-100"
-                }`}
-              style={{
-                objectPosition: "0% 0%",
-                animation: expanded
-                  ? "none"
-                  : `tourQvPan ${AUTO_ADVANCE_MS}ms linear ${galleryImages.length > 1 ? "forwards" : "infinite alternate"
-                  }, tourQvFade 0.6s ease-out`,
-              }}
-              onError={(e) => {
-                e.currentTarget.src = FALLBACK_IMG;
-              }}
-            />
-
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/30 via-transparent to-black/10"
-            />
-
-            {/* The whole image is the expand / collapse button */}
-            <button
-              type="button"
-              onClick={() => setExpanded((v) => !v)}
-              aria-expanded={expanded}
-              aria-label={expanded ? "Collapse image and show tour details" : "Expand image"}
-              className={`absolute inset-0 z-10 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-white ${expanded ? "cursor-zoom-out" : "cursor-zoom-in"
-                }`}
-            />
-
-            {/* Top-left: state hint (not a button) + promo */}
-            <div className="pointer-events-none absolute left-3 top-3 z-20 flex items-center gap-2 sm:left-4 sm:top-4">
-              <span
-                aria-hidden="true"
-                className="flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-neutral-800 shadow-md"
+        {/* ── Sticky header: back / next + close ──────────────────── */}
+        <div className="relative z-50 flex shrink-0 items-center justify-between gap-2 border-b border-neutral-200 bg-white px-3 py-2 sm:px-4">
+          {tourPosition && tourPosition.total > 1 ? (
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={onPrevTour}
+                aria-label="Previous tour"
+                className="flex h-10 items-center gap-1 rounded-full bg-neutral-100 pl-2 pr-3 text-sm font-bold text-neutral-800 transition hover:bg-neutral-200 active:scale-95"
               >
-                {expanded ? <CollapseIcon /> : <ExpandIcon />}
+                <ChevronIcon dir="left" className="h-4 w-4" />
+                <span>Back</span>
+              </button>
+              <span
+                aria-live="polite"
+                className="min-w-[3rem] text-center text-xs font-bold tabular-nums text-neutral-600"
+              >
+                {tourPosition.index + 1} / {tourPosition.total}
               </span>
-              {tour.onPromo && (
-                <span className="rounded-full bg-gradient-to-r from-orange-500 to-red-600 px-3 py-1 text-[11px] font-black uppercase tracking-wider text-white shadow-md">
-                  Promo
-                </span>
-              )}
+              <button
+                type="button"
+                onClick={onNextTour}
+                aria-label="Next tour"
+                className="flex h-10 items-center gap-1 rounded-full bg-neutral-100 pl-3 pr-2 text-sm font-bold text-neutral-800 transition hover:bg-neutral-200 active:scale-95"
+              >
+                <span>Next</span>
+                <ChevronIcon dir="right" className="h-4 w-4" />
+              </button>
             </div>
-
-            {/* Back / forward — slide in when the image is expanded */}
-            {galleryImages.length > 1 && (
-              <>
-                <button
-                  type="button"
-                  onClick={goPrev}
-                  aria-label="Previous image"
-                  tabIndex={expanded ? 0 : -1}
-                  className={`absolute left-3 top-1/2 z-20 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-neutral-800 shadow-lg ring-1 ring-black/10 transition-[opacity,transform,visibility,background-color] duration-500 hover:bg-white active:scale-90 sm:left-5 sm:h-12 sm:w-12 ${expanded
-                    ? "visible translate-x-0 opacity-100"
-                    : "invisible -translate-x-4 opacity-0"
-                    }`}
-                >
-                  <ChevronIcon dir="left" />
-                </button>
-                <button
-                  type="button"
-                  onClick={goNext}
-                  aria-label="Next image"
-                  tabIndex={expanded ? 0 : -1}
-                  className={`absolute right-3 top-1/2 z-20 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-neutral-800 shadow-lg ring-1 ring-black/10 transition-[opacity,transform,visibility,background-color] duration-500 hover:bg-white active:scale-90 sm:right-5 sm:h-12 sm:w-12 ${expanded
-                    ? "visible translate-x-0 opacity-100"
-                    : "invisible translate-x-4 opacity-0"
-                    }`}
-                >
-                  <ChevronIcon dir="right" />
-                </button>
-              </>
-            )}
-
-            {/* Expanded view: price + actions stay available over the photo */}
-            <div
-              aria-hidden={!expanded}
-              className={`pointer-events-none absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/80 via-black/40 to-transparent p-4 pt-14 transition-[opacity,transform,visibility] duration-500 sm:p-6 sm:pt-16 ${expanded
-                ? "visible translate-y-0 opacity-100"
-                : "invisible translate-y-4 opacity-0"
-                }`}
-            >
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-                <div className="min-w-0 text-white">
-                  <p className="line-clamp-1 font-frank text-lg font-bold sm:text-xl">
-                    {tour.title}
-                  </p>
-                  <p className="mt-0.5 flex flex-wrap items-baseline gap-x-2">
-                    <span className="text-xs font-medium text-white/80">From</span>
-                    <span className="font-frank text-2xl font-bold">{format(amount)}</span>
-                    {note && (
-                      <span className="text-xs font-medium text-white/80">{note}</span>
-                    )}
-                  </p>
-                </div>
-                <div className="pointer-events-auto grid grid-cols-2 gap-2 sm:flex sm:shrink-0">
-                  <Link
-                    to={`/tours/${tour.slug}`}
-                    onClick={onClose}
-                    state={{ tour }}
-                    tabIndex={expanded ? 0 : -1}
-                    className="flex items-center justify-center rounded-full bg-white px-6 py-3 text-center text-sm font-bold text-neutral-800 transition hover:bg-neutral-100"
-                  >
-                    See full page
-                  </Link>
-                  <button
-                    type="button"
-                    tabIndex={expanded ? 0 : -1}
-                    onClick={() => onBook(tour)}
-                    className="rounded-full bg-blue-600 px-6 py-3 text-sm font-bold text-white shadow-md shadow-blue-600/30 transition hover:bg-blue-700 active:scale-95"
-                  >
-                    Book now
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Thumbnail Strip */}
-          {galleryImages.length > 1 && (
-            <div
-              ref={stripRef}
-              className="relative flex w-full gap-2 overflow-x-auto bg-white/95 p-3 backdrop-blur-md lg:bg-neutral-900/60 lg:p-4"
-            >
-              {galleryImages.map((img, idx) => (
-                <button
-                  key={`${img}-${idx}`}
-                  type="button"
-                  onClick={() => setActiveIndex(idx)}
-                  className={`relative h-14 w-20 shrink-0 overflow-hidden rounded-lg border-2 transition-all ${activeIndex === idx
-                    ? "border-blue-600 opacity-100 ring-2 ring-blue-600/20"
-                    : "border-transparent opacity-60 hover:opacity-100 lg:opacity-50 lg:hover:opacity-100"
-                    }`}
-                >
-                  <img
-                    src={resolveImage(img)}
-                    alt={`${tour.title} thumbnail ${idx + 1}`}
-                    className="h-full w-full object-cover"
-                    onError={(e) => {
-                      e.currentTarget.src = FALLBACK_IMG;
-                    }}
-                  />
-                </button>
-              ))}
-            </div>
+          ) : (
+            <span />
           )}
+
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close details"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-neutral-100 text-lg font-bold text-neutral-800 transition hover:bg-neutral-200 active:scale-95"
+          >
+            ✕
+          </button>
         </div>
 
-        {/* ── RIGHT COLUMN: DETAILS ────────────────────────────────── */}
-        <div
-          aria-hidden={expanded}
-          className={`flex w-full min-w-0 flex-col overflow-hidden transition-[max-height,opacity] duration-500 sm:flex-1 sm:basis-0 sm:max-h-none ${expanded
-            ? "pointer-events-none max-h-0 opacity-0"
-            : "max-h-[100dvh] opacity-100"
-            }`}
-        >
-          {/* Scrollable Content */}
+        {/* ── Body: gallery + booking ─────────────────────────────── */}
+        <div className="flex min-h-0 flex-1 flex-col sm:flex-row">
+          {/* ── LEFT: IMAGE & GALLERY ───────────────────────────── */}
           <div
-            data-lenis-prevent
-            className="flex-1 space-y-6 overflow-y-auto overscroll-contain p-6 sm:min-w-[26rem] sm:p-8"
+            className={`relative flex w-full shrink-0 flex-col bg-neutral-100 transition-[width] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+              expanded ? "sm:w-full lg:w-full" : "sm:w-[45%] lg:w-1/2 xl:w-[42%]"
+            }`}
           >
-            <div>
-              <div className="mb-2 flex flex-wrap items-center gap-2 pr-10">
-                {typeLabel && (
-                  <span className="rounded-full bg-blue-50 px-3 py-1 text-[10px] font-black uppercase tracking-[0.14em] text-blue-800">
-                    {typeLabel}
-                  </span>
-                )}
-                {rating && (
-                  <span className="inline-flex items-center gap-1 text-xs font-bold text-neutral-800">
-                    <StarIcon className="h-3.5 w-3.5 text-amber-500" />
-                    {rating.toFixed(1)}
-                    {reviewCount && (
-                      <span className="font-medium text-neutral-500">
-                        ({reviewCount} reviews)
-                      </span>
-                    )}
+            <div
+              className={`relative w-full overflow-hidden bg-neutral-900 transition-[height] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] sm:h-auto sm:min-h-0 sm:flex-1 ${
+                expanded ? "h-[60dvh]" : "h-48"
+              }`}
+            >
+              <img
+                key={`bg-${activeIndex}`}
+                src={activeImage}
+                alt=""
+                aria-hidden="true"
+                className="absolute inset-0 h-full w-full scale-125 object-cover opacity-70 blur-2xl"
+                style={{ animation: "tourQvFade 0.6s ease-out" }}
+                onError={(e) => { e.currentTarget.src = FALLBACK_IMG; }}
+              />
+              <img
+                key={`full-${activeIndex}`}
+                src={activeImage}
+                alt=""
+                aria-hidden="true"
+                className={`absolute inset-0 h-full w-full object-contain transition-opacity duration-500 ${
+                  expanded ? "opacity-100" : "opacity-0"
+                }`}
+                style={expanded ? { animation: "tourQvFade 0.6s ease-out" } : undefined}
+                onError={(e) => { e.currentTarget.src = FALLBACK_IMG; }}
+              />
+              <img
+                key={`pan-${activeIndex}`}
+                src={activeImage}
+                alt={tour.title}
+                className={`qv-pan absolute inset-0 h-full w-full object-cover transition-opacity duration-500 ${
+                  expanded ? "opacity-0" : "opacity-100"
+                }`}
+                style={{
+                  objectPosition: "0% 0%",
+                  animation: expanded
+                    ? "none"
+                    : `tourQvPan ${AUTO_ADVANCE_MS}ms linear ${galleryImages.length > 1 ? "forwards" : "infinite alternate"}, tourQvFade 0.6s ease-out`,
+                }}
+                onError={(e) => { e.currentTarget.src = FALLBACK_IMG; }}
+              />
+
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-black/10"
+              />
+
+              <button
+                type="button"
+                onClick={() => setExpanded((v) => !v)}
+                aria-expanded={expanded}
+                aria-label={expanded ? "Collapse image and show booking" : "Expand image"}
+                className={`absolute inset-0 z-10 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-white ${
+                  expanded ? "cursor-zoom-out" : "cursor-zoom-in"
+                }`}
+              />
+
+              {/* Top-left: expand hint + promo */}
+              <div className="pointer-events-none absolute left-3 top-3 z-20 flex items-center gap-2 sm:left-4 sm:top-4">
+                <span aria-hidden="true" className={circleBtn}>
+                  {expanded ? <CollapseIcon /> : <ExpandIcon />}
+                </span>
+                {tour.onPromo && (
+                  <span className="rounded-full bg-gradient-to-r from-orange-500 to-red-600 px-3 py-1 text-[11px] font-black uppercase tracking-wider text-white shadow-md">
+                    Promo
                   </span>
                 )}
               </div>
 
-              <h2 className="font-frank text-2xl font-bold leading-tight text-neutral-950 sm:text-3xl">
-                {tour.title}
-              </h2>
-            </div>
-
-            {(tour.childFriendly === true || hasGroupDeal(tour)) && (
-              <div className="flex flex-wrap gap-2">
-                {tour.childFriendly === true && (
-                  <span className="rounded-full bg-green-100 px-3 py-1 text-xs font-semibold text-green-900">
-                    Family friendly
-                  </span>
-                )}
-                {hasGroupDeal(tour) && (
-                  <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-800">
-                    Group deals
-                  </span>
-                )}
+              {/* Top-right of the image: like + review */}
+              <div className="absolute right-3 top-3 z-20 flex items-center gap-2 sm:right-4 sm:top-4">
+                <button type="button" onClick={toggleLike} aria-pressed={liked} aria-label={liked ? "Unlike tour" : "Like tour"} className={`${circleBtn} ${liked ? "text-red-500" : ""}`}>
+                  <HeartIcon filled={liked} className="h-[18px] w-[18px]" />
+                </button>
+                <button type="button" onClick={() => setReviewOpen(true)} aria-label="Leave a review" className={circleBtn}>
+                  <StarIcon className="h-4 w-4 text-amber-500" />
+                </button>
               </div>
-            )}
 
-            {facts.length > 0 && (
-              <div className="grid grid-cols-2 gap-2">
-                {facts.map((f) => (
-                  <div
-                    key={f.label}
-                    className="flex items-start gap-2.5 rounded-xl border border-neutral-100 bg-neutral-50 px-3 py-2.5"
+              {galleryImages.length > 1 && (
+                <>
+                  <button
+                    type="button"
+                    onClick={goPrev}
+                    aria-label="Previous image"
+                    tabIndex={expanded ? 0 : -1}
+                    className={`absolute left-3 top-1/2 z-20 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-neutral-800 shadow-lg ring-1 ring-black/10 transition-[opacity,transform,visibility,background-color] duration-500 hover:bg-white active:scale-90 sm:left-5 sm:h-12 sm:w-12 ${
+                      expanded ? "visible translate-x-0 opacity-100" : "invisible -translate-x-4 opacity-0"
+                    }`}
                   >
-                    <span className="mt-0.5 text-blue-600">{f.icon}</span>
-                    <div className="min-w-0">
-                      <p className="text-[10px] font-bold uppercase tracking-wider text-neutral-400">
-                        {f.label}
+                    <ChevronIcon dir="left" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={goNext}
+                    aria-label="Next image"
+                    tabIndex={expanded ? 0 : -1}
+                    className={`absolute right-3 top-1/2 z-20 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-neutral-800 shadow-lg ring-1 ring-black/10 transition-[opacity,transform,visibility,background-color] duration-500 hover:bg-white active:scale-90 sm:right-5 sm:h-12 sm:w-12 ${
+                      expanded ? "visible translate-x-0 opacity-100" : "invisible translate-x-4 opacity-0"
+                    }`}
+                  >
+                    <ChevronIcon dir="right" />
+                  </button>
+                </>
+              )}
+
+              {/* Expanded: price + shortcuts */}
+              <div
+                aria-hidden={!expanded}
+                className={`pointer-events-none absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/85 via-black/50 to-transparent p-4 pt-24 transition-[opacity,transform,visibility] duration-500 sm:p-6 sm:pt-28 ${
+                  expanded ? "visible translate-y-0 opacity-100" : "invisible translate-y-4 opacity-0"
+                }`}
+              >
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+                  <div className="min-w-0 max-w-2xl text-white">
+                    {/* Meta row: same pin / clock / star treatment as TourCard */}
+                    {(tour.location || tour.duration || getRating(tour)) && (
+                      <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-semibold text-white/85">
+                        {tour.location && (
+                          <span className="inline-flex min-w-0 items-center gap-1">
+                            <PinIcon className="h-3.5 w-3.5 shrink-0 text-blue-300" />
+                            <span className="truncate">{tour.location}</span>
+                          </span>
+                        )}
+                        {tour.duration && (
+                          <span className="inline-flex items-center gap-1">
+                            <ClockIcon className="h-3.5 w-3.5 shrink-0 text-blue-300" />
+                            {tour.duration}
+                          </span>
+                        )}
+                        {getRating(tour) && (
+                          <span className="inline-flex items-center gap-1">
+                            <StarIcon className="h-3.5 w-3.5 text-amber-400" />
+                            {getRating(tour).toFixed(1)}
+                            {getReviewCount(tour) && (
+                              <span className="font-medium text-white/60">
+                                ({getReviewCount(tour)})
+                              </span>
+                            )}
+                          </span>
+                        )}
+                      </div>
+                    )}
+
+                    <p className="line-clamp-2 font-frank text-2xl font-bold leading-snug sm:text-3xl">
+                      {tour.title}
+                    </p>
+
+                    {tour.description && (
+                      <p className="mt-1.5 line-clamp-2 font-bitter text-sm leading-relaxed text-white/80">
+                        {tour.description}
                       </p>
-                      <p className="text-xs font-semibold leading-snug text-neutral-800">
-                        {f.value}
-                      </p>
+                    )}
+
+                    {/* Price block: same "From" label + dashed divider as the card footer */}
+                    <div className="mt-3 border-t border-dashed border-white/25 pt-3">
+                      <span className="block text-[10px] font-bold uppercase tracking-wider text-white/60">
+                        From
+                      </span>
+                      <div className="flex items-baseline gap-1.5">
+                        <span className="font-frank text-3xl font-bold leading-none">
+                          {format(amount)}
+                        </span>
+                        <span className="text-[11px] font-medium text-white/70">
+                          {note || "per person"}
+                        </span>
+                      </div>
                     </div>
                   </div>
+
+                  <div className="pointer-events-auto grid grid-cols-2 gap-2 sm:flex sm:shrink-0">
+                    {/* Navigation click is handled by handleNavCapture on the overlay */}
+                    <Link
+                      to={`/tours/${tour.slug}`}
+                      state={{ tour }}
+                      tabIndex={expanded ? 0 : -1}
+                      className="group inline-flex items-center justify-center gap-1.5 rounded-full bg-white px-5 py-3 text-center text-sm font-bold text-blue-700 shadow-sm ring-1 ring-neutral-200 transition hover:bg-blue-600 hover:text-white hover:ring-blue-600 hover:shadow-md hover:shadow-blue-600/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                    >
+                      Full details
+                      <ArrowIcon className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+                    </Link>
+                    <button
+                      type="button"
+                      tabIndex={expanded ? 0 : -1}
+                      onClick={() => setExpanded(false)}
+                      className="inline-flex items-center justify-center rounded-full bg-blue-600 px-5 py-3 text-sm font-bold text-white shadow-md shadow-blue-600/30 transition hover:bg-blue-700 active:scale-95"
+                    >
+                      Book this tour
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Thumbnails: hidden on mobile unless the image is expanded,
+                so the booking form gets the vertical space */}
+            {galleryImages.length > 1 && (
+              <div
+                ref={stripRef}
+                className={`relative w-full gap-2 overflow-x-auto bg-white/95 p-3 backdrop-blur-md sm:flex lg:bg-neutral-900/60 lg:p-4 ${
+                  expanded ? "flex" : "hidden"
+                }`}
+              >
+                {galleryImages.map((img, idx) => (
+                  <button
+                    key={`${img}-${idx}`}
+                    type="button"
+                    onClick={() => setActiveIndex(idx)}
+                    aria-label={`Show image ${idx + 1}`}
+                    className={`relative h-14 w-20 shrink-0 overflow-hidden rounded-lg border-2 transition-all xl:h-16 xl:w-24 ${
+                      activeIndex === idx
+                        ? "border-blue-600 opacity-100 ring-2 ring-blue-600/20"
+                        : "border-transparent opacity-60 hover:opacity-100 lg:opacity-50 lg:hover:opacity-100"
+                    }`}
+                  >
+                    <img
+                      src={img}
+                      alt={`${tour.title} thumbnail ${idx + 1}`}
+                      loading="lazy"
+                      className="h-full w-full object-cover"
+                      onError={(e) => { e.currentTarget.src = FALLBACK_IMG; }}
+                    />
+                  </button>
                 ))}
               </div>
             )}
-
-            {tour.description && (
-              <p className="line-clamp-6 font-bitter text-sm leading-relaxed text-neutral-600 sm:text-base">
-                {tour.description}
-              </p>
-            )}
-
-            {highlights.length > 0 && (
-              <div>
-                <p className="mb-3 text-[11px] font-bold uppercase tracking-[0.16em] text-neutral-400">
-                  Highlights
-                </p>
-                <ul className="space-y-2.5">
-                  {highlights.map((text, i) => (
-                    <li
-                      key={i}
-                      className="flex gap-3 font-bitter text-sm leading-snug text-neutral-700 sm:text-base"
-                    >
-                      <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-blue-100 text-blue-700">
-                        <StarIcon className="h-3 w-3" />
-                      </span>
-                      {text}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-
-            {shownIncluded.length > 0 && (
-              <div>
-                <p className="mb-3 text-[11px] font-bold uppercase tracking-[0.16em] text-neutral-400">
-                  What's included
-                </p>
-                <ul className="space-y-3">
-                  {shownIncluded.map((text, i) => (
-                    <li
-                      key={i}
-                      className="flex gap-3 font-bitter text-sm leading-snug text-neutral-700 sm:text-base"
-                    >
-                      <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-green-100 text-green-800">
-                        <CheckIcon className="h-3 w-3" />
-                      </span>
-                      {text}
-                    </li>
-                  ))}
-                </ul>
-                {moreIncluded > 0 && (
-                  <p className="mt-3 text-xs font-semibold text-neutral-400">
-                    +{moreIncluded} more on the full page
-                  </p>
-                )}
-              </div>
-            )}
           </div>
 
-          {/* Fixed Footer — one price only */}
-          <div className="shrink-0 border-t border-neutral-100 bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:min-w-[26rem] sm:px-8 sm:py-6">
-            <div className="mb-4 flex flex-wrap items-baseline gap-x-2">
-              <span className="text-sm font-medium text-neutral-500">From</span>
-              <span className="font-frank text-3xl font-bold text-neutral-950">
-                {format(amount)}
-              </span>
-              {note && (
-                <span className="text-sm font-medium text-neutral-500">
-                  {note}
-                </span>
-              )}
-              {!isBase && (
-                <p className="mt-1 w-full text-xs font-medium text-neutral-500">
-                  Approximate price. You are charged in South African rand
-                  (ZAR) at checkout.
-                </p>
-              )}
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <Link
-                to={`/tours/${tour.slug}`}
-                    onClick={onClose}
-                state={{ tour }}
-                className="flex items-center justify-center rounded-full border border-neutral-200 px-6 py-3.5 text-center text-sm font-bold text-neutral-700 transition hover:bg-neutral-50 hover:text-neutral-900"
-              >
-                See full page
-              </Link>
-              <button
-                type="button"
-                onClick={() => onBook(tour)}
-                className="rounded-full bg-blue-600 px-6 py-3.5 text-sm font-bold text-white shadow-md shadow-blue-600/20 transition hover:bg-blue-700 active:scale-95"
-              >
-                Book now
-              </button>
-            </div>
-
-            <div className="mt-3 grid grid-cols-2 gap-3">
-              <button
-                type="button"
-                onClick={toggleLike}
-                aria-pressed={liked}
-                className={`inline-flex items-center justify-center gap-2 rounded-full border px-4 py-3 text-sm font-bold transition active:scale-95 ${liked
-                  ? "border-red-200 bg-red-50 text-red-600"
-                  : "border-neutral-200 text-neutral-700 hover:bg-neutral-50"
-                  }`}
-              >
-                <HeartIcon filled={liked} className="h-4 w-4" />
-                {liked ? "Liked" : "Like tour"}
-              </button>
-              <button
-                type="button"
-                onClick={() => setReviewOpen(true)}
-                className="inline-flex items-center justify-center gap-2 rounded-full border border-neutral-200 px-4 py-3 text-sm font-bold text-neutral-700 transition hover:bg-neutral-50 active:scale-95"
-              >
-                <StarIcon className="h-4 w-4 text-amber-500" />
-                Leave a review
-              </button>
-            </div>
+          {/* ── RIGHT: the real booking flow (this is the scroller) ── */}
+          <div
+            aria-hidden={expanded}
+            data-lenis-prevent
+            className={`min-h-0 w-full min-w-0 flex-col overflow-hidden overscroll-contain transition-opacity duration-500 sm:min-w-[24rem] sm:flex sm:flex-1 sm:basis-0 ${
+              expanded
+                ? "pointer-events-none hidden opacity-0"
+                : "flex flex-1 opacity-100"
+            }`}
+            style={{ touchAction: "pan-y" }}
+          >
+            {/* onNavigateAway: if BookingDrawer's "full tour page" button uses
+                navigate() instead of a <Link>, call this right before navigating
+                so the modal hides before the curtain starts. */}
+            <BookingDrawer
+              key={String(tour.id ?? tour.slug ?? tour.title)}
+              embedded
+              tour={tour}
+              onClose={onClose}
+              onNavigateAway={startLeaving}
+              navigating={navigating}
+            />
           </div>
         </div>
       </div>

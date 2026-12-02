@@ -21,7 +21,6 @@ import {
 } from "../components/Tours/TourCards";
 import CurrencySelector from "../components/Tours/CurrencySelector";
 import BookingDrawer, { getTourSlug } from "../components/Tours/BookingDrawer";
-import { resolveImage } from "../utils/ImageLoader.js";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -568,6 +567,7 @@ function Tours() {
 
   const openQuick = (tour) => setQuickTour(tour);
   const closeQuick = () => setQuickTour(null);
+
   const closeBooking = () => setBookingTour(null);
   const closeSheet = () => setSheetOpen(false);
 
@@ -673,6 +673,18 @@ function Tours() {
       list = [...list].sort((a, b) => a.title.localeCompare(b.title));
     return list;
   }, [filters]);
+
+  const quickIndex = quickTour
+    ? filteredTours.findIndex((t) => getTourKey(t) === getTourKey(quickTour))
+    : -1;
+
+  const stepQuick = (dir) => {
+    if (!filteredTours.length) return;
+    const base = quickIndex === -1 ? 0 : quickIndex;
+    setQuickTour(
+      filteredTours[(base + dir + filteredTours.length) % filteredTours.length],
+    );
+  };
 
   const panelFilterCount =
     (filters.type !== "all" ? 1 : 0) +
@@ -1068,10 +1080,10 @@ function Tours() {
           The id keeps old #contact-details links working. */}
       <div
         id="contact-details"
-        className="mx-auto w-full max-w-7xl scroll-mt-40 px-4 pb-6 sm:px-6 sm:pb-8 lg:px-8"
+        className="mx-auto w-full "
       >
         <SiteFooter />
-        <div className="mt-6 sm:mt-8">{/* <BigTagline /> */}</div>
+        {/* <div className="mt-6 sm:mt-8"><BigTagline /></div> */}
       </div>
 
       {/* Mobile filter sheet */}
@@ -1090,13 +1102,17 @@ function Tours() {
       {/* Mini details → See full page / Book now */}
       {quickTour && typeof document !== "undefined" && (
         <TourQuickView
-          key={getTourKey(quickTour)}
           tour={quickTour}
           onClose={closeQuick}
-          onBook={bookFromQuick}
+          onPrevTour={() => stepQuick(-1)}
+          onNextTour={() => stepQuick(1)}
+          tourPosition={
+            quickIndex === -1
+              ? null
+              : { index: quickIndex, total: filteredTours.length }
+          }
         />
       )}
-
       {/* Booking drawer */}
       {bookingTour && typeof document !== "undefined" && (
         <BookingDrawer

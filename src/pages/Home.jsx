@@ -11,7 +11,7 @@ import Hero from "../components/Hero.jsx";
 import About from "../components/About/About.jsx";
 import Stories from "../components/Stories/Stories.jsx";
 
-import Contact from "../components/Contact.jsx";
+import SiteFooter from "../components/SiteFooter.jsx";
 import TourSelect from "../components/Tours/TourSelect.jsx";
 
 gsap.registerPlugin(ScrollTrigger);
@@ -356,22 +356,23 @@ const Home = () => {
           <Hero />
         </section>
 
+
+        <section id="stories" className="relative z-26">
+          <Stories />
+        </section>
         <section
           id="about"
           ref={aboutRef}
-          className={`relative z-20 -mt-6 rounded-t-[2rem] bg-white text-black sm:-mt-8 lg:-mt-10 transition-opacity duration-200 ${
+          className={`relative z-20  rounded-t-[2rem] bg-white text-black transition-opacity duration-200 ${
             heroReady ? "opacity-100" : "opacity-0"
           }`}
         >
           <About />
         </section>
 
-        <section id="stories" className="relative z-26">
-          <Stories />
-        </section>
 
         <section id="contact" ref={contactSectionRef} className="relative z-26">
-          <Contact />
+          <SiteFooter />
         </section>
 
         {/* Fixed button */}

@@ -1,141 +1,82 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import gsap from 'gsap'
 
 import { formatMoney } from './Helpers.jsx'
 
-// Slightly darker than before so the buttons read against bright hero photos.
-const actionBtn =
-  'inline-flex items-center justify-center gap-2 rounded-full bg-sky-500 px-6 py-3 font-bitter text-xs font-black uppercase tracking-[0.08em] text-white shadow-[0_8px_20px_rgba(0,0,0,0.25)] transition hover:bg-sky-600 active:scale-95 disabled:cursor-wait disabled:opacity-90 sm:px-8 sm:py-3.5 sm:text-sm'
+/* -------------------------------------------------------------------------
+   Theme tokens
+   One place to change the look. sky-700 is used for filled buttons because
+   white text on sky-500 fails WCAG AA contrast (~2.8:1); sky-700 passes (~5.9:1).
+------------------------------------------------------------------------- */
+const focusRing =
+  'focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/90 focus-visible:ring-offset-2 focus-visible:ring-offset-sky-700'
 
-// Headline shown in the featured panel (featured tour only) — replaces the
-// tour name with the campaign line.
+const buttonBase =
+  `inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full px-6 py-3 font-bitter text-sm font-extrabold tracking-wide shadow-lg transition active:scale-95 disabled:cursor-wait disabled:opacity-80 sm:px-8 ${focusRing}`
+
+const buttonPrimary = `${buttonBase} bg-sky-700 text-white hover:bg-sky-800`
+const buttonSecondary = `${buttonBase} bg-white text-sky-900 hover:bg-sky-50`
+
+const textShadow = 'drop-shadow-[0_2px_6px_rgba(0,0,0,0.6)]'
+
 const FEATURED_HEADLINE = 'Be the reason a child smiles today'
+const DETAILS_TIMEOUT_MS = 8000
 
-const DESCRIPTION_MAX_LINES = 3
+/* -------------------------------------------------------------------------
+   Helpers
+------------------------------------------------------------------------- */
+const tourKey = (tour) => tour?.id ?? tour?.title
 
-// Formatted at render time so a currency change is picked up immediately
+// Formatted at render time so a currency change is picked up immediately.
 const formatPrice = (tour) => {
   if (!tour?.priceAmount) return null
+  const amount = Number(tour.priceAmount)
   try {
-    return formatMoney(Number(tour.priceAmount), tour.priceCurrency)
-  } catch (error) {
-    return `${tour.priceCurrency} ${Number(tour.priceAmount).toFixed(2)}`
+    return formatMoney(amount, tour.priceCurrency)
+  } catch {
+    return `${tour.priceCurrency} ${amount.toFixed(2)}`
   }
 }
 
+const prefersReducedMotion = () =>
+  typeof window !== 'undefined' &&
+  window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+
 const SpinnerIcon = ({ className = 'h-4 w-4' }) => (
-  <svg
-    className={`animate-spin ${className}`}
-    viewBox="0 0 24 24"
-    fill="none"
-    aria-hidden="true"
-  >
-    <circle
-      cx="12"
-      cy="12"
-      r="9"
-      stroke="currentColor"
-      strokeOpacity="0.25"
-      strokeWidth="3"
-    />
-    <path
-      d="M21 12a9 9 0 0 0-9-9"
-      stroke="currentColor"
-      strokeWidth="3"
-      strokeLinecap="round"
-    />
+  <svg className={`animate-spin ${className}`} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <circle cx="12" cy="12" r="9" stroke="currentColor" strokeOpacity="0.25" strokeWidth="3" />
+    <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
   </svg>
 )
 
-// Keeps a paragraph to N lines. If the text overflows, it truncates by
-// binary-search and appends " (...)" so the reader sees a literal indicator.
-// Falls back to plain rendering when nothing is truncated.
-function ClampedDescription({ text, className = '', lines = DESCRIPTION_MAX_LINES }) {
-  const ref = useRef(null)
-  const [value, setValue] = useState(text || '')
+const CheckIcon = () => (
+  <svg
+    className="h-4 w-4 text-white"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="3"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <polyline points="20 6 9 17 4 12" />
+  </svg>
+)
 
-  useLayoutEffect(() => {
-    const el = ref.current
-    if (!el || !text) {
-      setValue(text || '')
-      return undefined
-    }
+/* -------------------------------------------------------------------------
+   Featured tour + tour cards
 
-    let cancelled = false
-
-    const measure = () => {
-      if (cancelled) return
-      const cs = getComputedStyle(el)
-      const lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.5
-      const maxH = lh * lines
-      const width = el.clientWidth
-      if (!width) return
-
-      const probe = document.createElement('div')
-      probe.style.cssText =
-        'position:absolute;visibility:hidden;pointer-events:none;left:-9999px;top:0;white-space:pre-wrap;word-break:break-word;' +
-        `width:${width}px;` +
-        `font-family:${cs.fontFamily};font-size:${cs.fontSize};font-style:${cs.fontStyle};font-weight:${cs.fontWeight};` +
-        `line-height:${cs.lineHeight};letter-spacing:${cs.letterSpacing};word-spacing:${cs.wordSpacing};`
-      document.body.appendChild(probe)
-
-      probe.textContent = text
-      if (probe.scrollHeight <= maxH + 1) {
-        setValue(text)
-        document.body.removeChild(probe)
-        return
-      }
-
-      let lo = 0
-      let hi = text.length
-      let best = ''
-      while (lo <= hi) {
-        const mid = (lo + hi) >> 1
-        probe.textContent = text.slice(0, mid).trimEnd() + ' (...)'
-        if (probe.scrollHeight <= maxH + 1) {
-          best = probe.textContent
-          lo = mid + 1
-        } else {
-          hi = mid - 1
-        }
-      }
-      setValue(best || text.trimEnd() + ' (...)')
-      document.body.removeChild(probe)
-    }
-
-    measure()
-
-    if (typeof document !== 'undefined' && document.fonts?.ready) {
-      document.fonts.ready.then(() => measure())
-    }
-
-    window.addEventListener('resize', measure)
-
-    return () => {
-      cancelled = true
-      window.removeEventListener('resize', measure)
-    }
-  }, [text, lines])
-
-  return (
-    <p ref={ref} className={`line-clamp-3 ${className}`}>
-      {value}
-    </p>
-  )
-}
-
-// Featured tour + tour cards.
-//
-// - Click a card to preview it; click the same card again to return to the
-//   featured tour. Scrolling the card grid also returns to the featured tour.
-// - The filter dropdown, currency selector and close button live in the parent
-//   modal header (TourSelect.jsx) and float transparently over the panel.
-// - `onSeeDetails(tour)` should route via the app's client-side navigator
-//   so the framer-motion page transition curtain covers the modal while it's
-//   still open (the parent navigates without closing first). This component
-//   shows a spinner on the See details button while that navigation is in
-//   flight; the modal unmounts naturally once the old page exits.
-//   When `onSeeDetails` is absent, a plain <a href> is used instead.
+   - Click a card to preview it; click it again, or use "Back to featured",
+     to return to the featured tour. Scrolling the grid no longer resets the
+     preview, so people can browse without losing their place.
+   - The filter dropdown, currency selector and close button live in the
+     parent modal header (TourSelect.jsx) and float over the panel.
+   - `onSeeDetails(tour)` should route via the app's client-side navigator so
+     the page-transition curtain covers the modal while it is still open.
+     A spinner shows on "See details" while that navigation is in flight.
+     When `onSeeDetails` is absent, a plain <a href> is used instead.
+------------------------------------------------------------------------- */
 function DestinationModal({
   tourOptions,
   selectedTitle,
@@ -144,11 +85,8 @@ function DestinationModal({
   onSeeDetails,
   filterType = 'all',
 }) {
-  const [loading, setLoading] = useState(true)
-  const [activeTitle, setActiveTitle] = useState(null)
+  const [activeKey, setActiveKey] = useState(null)
   const [detailsLoading, setDetailsLoading] = useState(false)
-
-  const cardRefs = useRef([])
   const gridRef = useRef(null)
 
   const filteredTours = useMemo(
@@ -162,233 +100,218 @@ function DestinationModal({
   )
 
   const previewTour =
-    (activeTitle && tourOptions.find((t) => t.title === activeTitle)) || featuredTour
+    (activeKey != null && tourOptions.find((t) => tourKey(t) === activeKey)) || featuredTour
 
   const isFeatured = Boolean(previewTour && featuredId != null && previewTour.id === featuredId)
+  const isPreviewingOther = activeKey != null && previewTour !== featuredTour
   const previewPrice = formatPrice(previewTour)
   const headingText = isFeatured ? FEATURED_HEADLINE : previewTour?.title || ''
 
-  const choose = (title) => {
-    setActiveTitle((current) => (current === title ? null : title))
-  }
+  const togglePreview = (key) => setActiveKey((current) => (current === key ? null : key))
 
-  // See details: route links navigate without closing (the parent handles
-  // that so the curtain covers the modal). Spinner only for route links —
-  // hash links resolve on the same page and the modal closes instead.
+  // Route links navigate without closing (the parent handles that so the
+  // curtain covers the modal). Hash links resolve on the same page, so no spinner.
   const handleDetailsClick = () => {
-    if (!previewTour || detailsLoading) return
-    if (!onSeeDetails) return
-    const isRoute =
-      typeof previewTour.link === 'string' && previewTour.link.startsWith('/')
-    if (isRoute) setDetailsLoading(true)
+    if (!previewTour || detailsLoading || !onSeeDetails) return
+    if (typeof previewTour.link === 'string' && previewTour.link.startsWith('/')) {
+      setDetailsLoading(true)
+    }
     onSeeDetails(previewTour)
   }
 
   // Safety net: if navigation is ever blocked, don't leave the button stuck.
   useEffect(() => {
     if (!detailsLoading) return undefined
-    const t = window.setTimeout(() => setDetailsLoading(false), 8000)
+    const t = window.setTimeout(() => setDetailsLoading(false), DETAILS_TIMEOUT_MS)
     return () => window.clearTimeout(t)
   }, [detailsLoading])
 
-  // Scrolling the card grid returns the panel to the featured tour.
+  // Entrance animation whenever the filter changes. Runs immediately (no
+  // artificial delay), is scoped to this grid, and is skipped for people who
+  // prefer reduced motion. Cards are visible by default, so nothing is hidden
+  // if JavaScript or GSAP fails.
   useEffect(() => {
-    const el = gridRef.current
-    if (!el) return undefined
-    let raf = 0
-    const reset = () => {
-      cancelAnimationFrame(raf)
-      raf = requestAnimationFrame(() => setActiveTitle(null))
-    }
-    el.addEventListener('scroll', reset, { passive: true })
-    return () => {
-      el.removeEventListener('scroll', reset)
-      cancelAnimationFrame(raf)
-    }
-  }, [])
+    const grid = gridRef.current
+    if (!grid || prefersReducedMotion()) return undefined
 
-  useEffect(() => {
-    setLoading(true)
-    const hidden = cardRefs.current.filter(Boolean)
-    if (hidden.length) gsap.set(hidden, { opacity: 0, y: 12 })
-
-    const timer = setTimeout(() => {
-      setLoading(false)
-      const rows = cardRefs.current.filter(Boolean)
-      if (rows.length) {
-        gsap.to(rows, {
+    const ctx = gsap.context(() => {
+      gsap.fromTo(
+        '[data-tour-card]',
+        { opacity: 0, y: 12 },
+        {
           opacity: 1,
           y: 0,
           stagger: 0.04,
-          duration: 0.4,
+          duration: 0.35,
           ease: 'power2.out',
           clearProps: 'opacity,transform',
-        })
-      }
-    }, 300)
+        }
+      )
+    }, grid)
 
-    return () => {
-      clearTimeout(timer)
-      const rows = cardRefs.current.filter(Boolean)
-      if (rows.length) gsap.killTweensOf(rows)
-    }
+    return () => ctx.revert()
   }, [filterType])
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+      {/* Screen readers hear which tour is previewed when it changes */}
+      <p className="sr-only" role="status" aria-live="polite">
+        {previewTour ? `Showing ${previewTour.title}` : ''}
+      </p>
+
       {previewTour && (
-        <div
-          key={previewTour.title}
+        <section
+          key={tourKey(previewTour)}
+          aria-label="Tour preview"
           className="tour-preview-fade relative min-h-[clamp(300px,38vh,380px)] w-full shrink-0 overflow-hidden bg-black"
         >
           <img
             src={previewTour.image}
-            alt={previewTour.title}
+            alt=""
             className="absolute inset-0 h-full w-full object-cover"
             loading="eager"
             decoding="async"
+            fetchpriority="high"
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/45 to-transparent" />
+          {/* Stronger scrim so text stays readable on bright photos */}
+          <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/55 to-black/10" />
 
-          <div className="relative flex min-h-[clamp(300px,38vh,380px)] flex-col justify-end gap-2 p-5 pt-14 sm:gap-2.5 sm:p-6 sm:pt-16">
+          <div className="relative flex min-h-[clamp(300px,38vh,380px)] flex-col justify-end gap-2.5 p-5 pt-16 sm:p-6 sm:pt-16">
             {isFeatured && (
-              <span className="w-fit rounded-full bg-white/20 px-3 py-1 font-bitter text-[11px] font-black uppercase tracking-[0.16em] text-white ring-1 ring-white/30 backdrop-blur-md sm:text-xs">
-                ✨ Featured tour
+              <span className="w-fit rounded-full bg-white/20 px-3 py-1 font-bitter text-xs font-bold text-white ring-1 ring-white/40 backdrop-blur-md">
+                Featured tour
               </span>
             )}
 
             {!isFeatured && previewTour.tagline && (
-              <p className="font-bitter text-[11px] font-bold uppercase tracking-[0.2em] text-sky-300 drop-shadow sm:text-xs">
+              <p className={`font-bitter text-xs font-bold tracking-wide text-sky-200 sm:text-sm ${textShadow}`}>
                 {previewTour.tagline}
               </p>
             )}
 
-            <h2 className="max-w-2xl font-frank text-3xl font-black leading-tight text-white drop-shadow-[0_4px_12px_rgba(0,0,0,0.55)] sm:text-4xl">
+            <h2
+              className={`max-w-2xl font-frank text-3xl font-black leading-tight text-white sm:text-4xl ${textShadow}`}
+            >
               {headingText}
             </h2>
 
-            {previewTour.description && (
-              <ClampedDescription
-                text={previewTour.description}
-                className="max-w-2xl font-mont text-base font-medium leading-relaxed text-white/90 drop-shadow-[0_2px_6px_rgba(0,0,0,0.55)] sm:text-lg sm:leading-relaxed"
-              />
-            )}
-
             <div className="mt-1 flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={() => onSelect(previewTour.title, previewTour.id)}
+                className={buttonPrimary}
+              >
+                Book now
+              </button>
+
               {onSeeDetails ? (
                 <button
                   type="button"
                   onClick={handleDetailsClick}
                   disabled={detailsLoading}
                   aria-busy={detailsLoading || undefined}
-                  className={actionBtn}
+                  className={buttonSecondary}
                 >
                   {detailsLoading ? (
                     <>
-                      <SpinnerIcon className="h-4 w-4" />
-                      <span>Loading</span>
+                      <SpinnerIcon />
+                      <span>Opening…</span>
                     </>
                   ) : (
                     'See details'
                   )}
                 </button>
               ) : (
-                <a href={previewTour.link} className={actionBtn}>
+                <a href={previewTour.link} className={buttonSecondary}>
                   See details
                 </a>
               )}
 
-              <button
-                type="button"
-                onClick={() => onSelect(previewTour.title, previewTour.id)}
-                className={actionBtn}
-              >
-                Book now
-              </button>
-
               {previewPrice && (
-                <span className="font-mont text-base font-bold text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.55)] sm:text-lg">
+                <span className={`font-mont text-base font-bold text-white sm:text-lg ${textShadow}`}>
                   From {previewPrice}
                 </span>
               )}
             </div>
+
+            {isPreviewingOther && (
+              <button
+                type="button"
+                onClick={() => setActiveKey(null)}
+                className={`w-fit rounded-full px-1 font-mont text-sm font-semibold text-white/90 underline underline-offset-4 hover:text-white ${focusRing}`}
+              >
+                Back to featured tour
+              </button>
+            )}
           </div>
-        </div>
+        </section>
       )}
 
       <div
         ref={gridRef}
-        className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6"
-        onWheel={(e) => e.stopPropagation()}
-        onTouchMove={(e) => e.stopPropagation()}
+        className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain p-5 sm:p-8"
         data-lenis-prevent
       >
-        {loading && (
-          <div className="pointer-events-none absolute inset-x-0 top-10 z-10 flex justify-center">
-            <div className="tour-loader-dots">
-              <span />
-              <span />
-              <span />
-            </div>
-          </div>
-        )}
-
         {filteredTours.length === 0 ? (
-          <div className="flex h-32 items-center justify-center font-mont text-sm text-black/40">
-            No tours match this type.
+          <div className="flex h-32 flex-col items-center justify-center gap-1 text-center font-mont text-sm text-black/60">
+            <p className="font-semibold">No tours match this filter.</p>
+            <p>Choose another tour type to see more.</p>
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
+          <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 sm:gap-6">
             {filteredTours.map((tour, index) => {
+              const key = tourKey(tour)
               const isConfirmed = selectedTitle === tour.title
-              const isPreviewed = previewTour?.title === tour.title
+              const isPreviewed = tourKey(previewTour) === key
+
               return (
-                <button
-                  key={tour.title}
-                  ref={(el) => {
-                    cardRefs.current[index] = el
-                  }}
-                  type="button"
-                  onClick={() => choose(tour.title)}
-                  aria-pressed={isPreviewed}
-                  className={`relative h-36 w-full overflow-hidden rounded-2xl bg-neutral-900 text-left transition-all duration-200 sm:h-44 ${
-                    isPreviewed
-                      ? 'scale-[1.02] ring-[3px] ring-sky-400 shadow-[0_12px_26px_rgba(56,189,248,0.35)]'
-                      : 'ring-2 ring-transparent'
-                  }`}
-                  style={{ opacity: 0, transform: 'translateY(12px)', willChange: 'transform, opacity' }}
-                >
-                  <img
-                    src={tour.image}
-                    alt=""
-                    loading="eager"
-                    decoding="async"
-                    className="absolute inset-0 h-full w-full object-cover"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
+                <li key={key}>
+                  <button
+                    type="button"
+                    data-tour-card
+                    onClick={() => togglePreview(key)}
+                    aria-pressed={isPreviewed}
+                    aria-label={
+                      isConfirmed ? `${tour.title}, currently selected` : tour.title
+                    }
+                    className={`relative block h-44 w-full overflow-hidden rounded-2xl bg-neutral-900 text-left transition duration-200 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-sky-500 sm:h-56 ${
+                      isPreviewed
+                        ? 'scale-[1.02] ring-[3px] ring-sky-500 shadow-[0_12px_26px_rgba(14,116,144,0.35)]'
+                        : 'ring-2 ring-transparent hover:ring-sky-300'
+                    }`}
+                    style={{ willChange: 'transform, opacity' }}
+                  >
+                    <img
+                      src={tour.image}
+                      alt=""
+                      // First row loads immediately; the rest wait until near view.
+                      loading={index < 6 ? 'eager' : 'lazy'}
+                      decoding="async"
+                      className="absolute inset-0 h-full w-full object-cover"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent" />
 
-                  <div className="absolute inset-x-0 bottom-0 p-3.5 sm:p-4">
-                    <p className="line-clamp-2 font-frank text-base font-black leading-tight text-white drop-shadow sm:text-lg">
-                      {tour.title}
-                    </p>
-                    {tour.duration && (
-                      <p className="mt-1 font-mont text-xs font-semibold text-white/75">
-                        {tour.duration}
+                    <div className="absolute inset-x-0 bottom-0 p-4 sm:p-5">
+                      <p className="line-clamp-2 font-frank text-lg font-black leading-tight text-white drop-shadow sm:text-xl">
+                        {tour.title}
                       </p>
-                    )}
-                  </div>
+                      {tour.duration && (
+                        <p className="mt-1.5 font-mont text-sm font-semibold text-white/85">
+                          {tour.duration}
+                        </p>
+                      )}
+                    </div>
 
-                  {isConfirmed && (
-                    <span className="absolute right-3 top-3 flex h-7 w-7 items-center justify-center rounded-full bg-green-500 shadow-md">
-                      <svg className="h-4 w-4 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-                        <polyline points="20 6 9 17 4 12" />
-                      </svg>
-                    </span>
-                  )}
-                </button>
+                    {isConfirmed && (
+                      <span className="absolute right-3 top-3 flex h-7 w-7 items-center justify-center rounded-full bg-green-600 shadow-md ring-2 ring-white/80">
+                        <CheckIcon />
+                      </span>
+                    )}
+                  </button>
+                </li>
               )
             })}
-          </div>
+          </ul>
         )}
       </div>
 
@@ -398,17 +321,8 @@ function DestinationModal({
           from { opacity: 0; }
           to { opacity: 1; }
         }
-        .tour-loader-dots { display: flex; align-items: center; justify-content: center; gap: 8px; }
-        .tour-loader-dots span {
-          display: block; width: 12px; height: 12px; border-radius: 50%;
-          background: #38bdf8;
-          animation: tourDotPulse 1.2s ease-in-out infinite both;
-        }
-        .tour-loader-dots span:nth-child(1) { animation-delay: -0.32s; }
-        .tour-loader-dots span:nth-child(2) { animation-delay: -0.16s; }
-        @keyframes tourDotPulse {
-          0%, 80%, 100% { transform: scale(0.5); opacity: 0.3; }
-          40% { transform: scale(1); opacity: 1; }
+        @media (prefers-reduced-motion: reduce) {
+          .tour-preview-fade { animation: none; }
         }
       `}</style>
     </div>

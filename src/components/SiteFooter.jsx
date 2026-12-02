@@ -1,21 +1,15 @@
-import React, {
-  useCallback,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-} from "react";
+import React, { useCallback, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, useLocation } from "react-router-dom";
 import { WhatsAppIcon, WHATSAPP_URL } from "./WhatsApp";
 import { resolveImage } from "../utils/ImageLoader.js";
 import { site } from "../utils/siteConfig.js";
+import TourSelect from "./Tours/TourSelect.jsx";
 
 // ============================================================
 // CONFIG
 // ============================================================
 
-const isZA = site.key === "coza";
 
 const SITE_URL = site.origin;
 const SITEMAP_URL = `${SITE_URL}/sitemap.xml`;
@@ -23,39 +17,25 @@ const BRAND_NAME = "Cape Frontier Travel & Tours";
 const LOGO_SRC = "/assets/brand/logo-cf.webp";
 
 const CONTACT_EMAIL = "admin@cape-frontier.co.za";
-// Local format for .co.za, international format for .com
-const CONTACT_NUMBER = isZA ? "072 264 7284" : "+27 72 264 7284";
 const CONTACT_TEL = "+27722647284";
-const LOCATION_TEXT = "Cape Town, South Africa";
 
 // TODO: replace with the real profile URL (e.g. https://www.instagram.com/yourhandle).
 const INSTAGRAM_URL = "https://www.instagram.com/";
 const INSTAGRAM_QR = "/assets/brand/instagram.png";
 
-const BLURB = isZA
-  ? "Guided Cape Town routes with local pickup support. Prices are in rand, and you pay online once your booking is confirmed."
-  : "Guided Cape Town routes with local pickup support. Plan from abroad, pay online, then receive confirmation by email.";
-const CURRENCY_ALT = isZA
-  ? "South African Rand"
-  : "Prices shown in South African Rand";
-
 const footerBgImage = resolveImage(
   "/src/assets/images/content/random/siteFooter.webp",
 );
 
+// Table Mountain cutout shown on a white background behind the
+// affiliations + accepted payment methods strip.
+const trustBgImage = resolveImage(
+  "/src/assets/images/affiliations/bg.webp",
+);
+
 // ============================================================
 // LINK DATA
-// `to` = internal route. `section` = id of a section on the home page
-// (the home page reads location.state.scrollTo, same as the navbar).
 // ============================================================
-
-const tourLinks = [
-  { label: "Adrenaline", to: "/tours?type=adrenaline" },
-  { label: "Hiking", to: "/tours?type=hiking" },
-  { label: "Historical", to: "/tours?type=historical" },
-  { label: "Packages", to: "/tours?type=packages" },
-  { label: "All tours", to: "/tours" },
-];
 
 const policyLinks = [
   { label: "Booking policy", to: "/policies#booking-policy" },
@@ -77,20 +57,29 @@ const legalLinks = [
   { label: "Sitemap", href: SITEMAP_URL, external: true },
 ];
 
+// Files to add:
+//   public/assets/brand/cape-town-tourism-certificate.webp
+//   public/documents/cape-town-tourism-certificate.pdf
 const affiliations = [
   {
     label: "Cape Town Tourism",
     logo: "/assets/brand/logo-ct-tourism.webp",
     href: "https://www.capetown.travel",
-  },
-  {
-    label: "The Capetonian",
-    logo: "/assets/brand/logo-the-capetonian.webp",
-    href: null,
+    certificate: {
+      title: "Classic Member of Cape Town Tourism",
+      detail: "Member no. CH50620 · 2026/2027",
+      image: "/assets/images/affiliations/cape-town-tourism-certificate.webp",
+      pdf: "/documents/cape-town-tourism-certificate.pdf",
+    },
   },
   {
     label: "Love Cape Town",
     logo: "/assets/brand/logo-love-ct-blue.webp",
+    href: null,
+  },
+  {
+    label: "The Capetonian",
+    logo: "/assets/brand/logo-the-capetonian.webp",
     href: null,
   },
 ];
@@ -128,6 +117,7 @@ const ICONS = {
     <path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
   ),
   close: <path d="M18 6 6 18M6 6l12 12" />,
+  download: <path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14" />,
   instagram: (
     <>
       <rect x="3" y="3" width="18" height="18" rx="5" />
@@ -155,7 +145,6 @@ function Icon({ name, className = "h-4 w-4" }) {
   );
 }
 
-// Filled heart (an SVG so it scales properly, unlike the ♥ glyph)
 function HeartIcon({ className = "h-5 w-5" }) {
   return (
     <svg
@@ -175,23 +164,11 @@ const focusRing =
 const focusRingLight =
   "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white";
 
-// Footer column links: quiet by default, brand blue on hover
-const linkClass = `inline-block rounded-sm py-1 font-bitter text-[14px] leading-6 text-neutral-700 decoration-blue-300 underline-offset-4 transition-colors duration-200 hover:text-blue-700 hover:underline motion-reduce:transition-none ${focusRing}`;
+// Quiet small links (policies)
+const policyLinkClass = `inline-block rounded-sm py-1.5 font-bitter text-[14px] leading-5 text-blue-100 decoration-blue-400 underline-offset-4 transition-colors duration-200 hover:text-white hover:underline motion-reduce:transition-none ${focusRingLight}`;
 
-// Bottom bar legal links: black text, soft blue wash on hover
-const legalLinkClass = `inline-flex items-center rounded-full px-3 py-1 font-bitter text-[13px] font-semibold leading-5 text-black transition-colors duration-200 hover:bg-blue-50 hover:text-blue-700 motion-reduce:transition-none ${focusRing}`;
-
-// Sentence-case column heading, no ornament
-function ColumnHeading({ id, children }) {
-  return (
-    <h3
-      id={id}
-      className="mb-2.5 font-frank text-[17px] font-bold leading-tight text-neutral-900"
-    >
-      {children}
-    </h3>
-  );
-}
+// Bottom bar legal links
+const legalLinkClass = `inline-flex items-center rounded-full px-3 py-1.5 font-bitter text-[13px] font-semibold leading-5 text-neutral-900 transition-colors duration-200 hover:bg-blue-50 hover:text-blue-700 motion-reduce:transition-none ${focusRing}`;
 
 function PaymentBadge({ label, glyph }) {
   const base =
@@ -294,38 +271,11 @@ function PaymentBadge({ label, glyph }) {
   );
 }
 
-// One row of the contact card (icon + small label + value).
-// The parent needs the `group` class for the hover fill.
-function InfoRow({ icon, label, children }) {
-  return (
-    <div className="flex items-center gap-3">
-      <span
-        aria-hidden="true"
-        className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-blue-50 text-blue-600 transition-colors duration-200 group-hover:bg-blue-600 group-hover:text-white motion-reduce:transition-none"
-      >
-        <Icon name={icon} className="h-4 w-4" />
-      </span>
-      <div className="min-w-0">
-        <p className="font-bitter text-[11px] font-medium leading-none text-neutral-500">
-          {label}
-        </p>
-        <div className="mt-1 font-bitter text-[13px] font-semibold leading-snug text-neutral-900">
-          {children}
-        </div>
-      </div>
-    </div>
-  );
-}
-
 // ============================================================
-// INSTAGRAM QR DIALOG
+// DIALOGS (shared behaviour: scroll lock, Escape, focus trap)
 // ============================================================
 
-function InstagramDialog({ onClose }) {
-  const dialogRef = useRef(null);
-  const titleId = useId();
-  const descId = useId();
-
+function useDialogBehavior(dialogRef, onClose) {
   useEffect(() => {
     const dialog = dialogRef.current;
     const prevOverflow = document.body.style.overflow;
@@ -362,7 +312,15 @@ function InstagramDialog({ onClose }) {
       window.lenis?.start?.();
       window.removeEventListener("keydown", onKey);
     };
-  }, [onClose]);
+  }, [dialogRef, onClose]);
+}
+
+function InstagramDialog({ onClose }) {
+  const dialogRef = useRef(null);
+  const titleId = useId();
+  const descId = useId();
+
+  useDialogBehavior(dialogRef, onClose);
 
   // z-index sits above the fixed navbar (z-[9990]) and its mobile sidebar.
   return createPortal(
@@ -431,12 +389,101 @@ function InstagramDialog({ onClose }) {
   );
 }
 
+function CertificateDialog({ affiliation, onClose }) {
+  const dialogRef = useRef(null);
+  const titleId = useId();
+  const descId = useId();
+  const { label, href, certificate } = affiliation;
+
+  useDialogBehavior(dialogRef, onClose);
+
+  return createPortal(
+    <div
+      className="sf-fade fixed inset-0 z-[99999] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+      onClick={onClose}
+    >
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        aria-describedby={descId}
+        onClick={(e) => e.stopPropagation()}
+        className="sf-pop relative flex max-h-[92dvh] w-full max-w-md flex-col overflow-hidden rounded-[2rem] bg-white shadow-2xl"
+      >
+        <button
+          type="button"
+          onClick={onClose}
+          autoFocus
+          aria-label="Close dialog"
+          className={`absolute right-4 top-4 z-10 grid h-9 w-9 place-items-center rounded-full bg-white/95 text-neutral-600 shadow-md transition hover:bg-neutral-100 ${focusRing}`}
+        >
+          <Icon name="close" className="h-4 w-4" />
+        </button>
+
+        <div className="px-6 pb-3 pt-6 pr-16">
+          <h2
+            id={titleId}
+            className="font-frank text-xl font-bold leading-snug text-neutral-950 sm:text-2xl"
+          >
+            {/* {certificate.title} */}
+          </h2>
+          <p
+            id={descId}
+            className="mt-1 font-bitter text-xs font-semibold text-blue-700"
+          >
+            {/* {certificate.detail} */}
+          </p>
+        </div>
+
+        <div
+          data-lenis-prevent
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain border-y border-neutral-100 bg-neutral-100"
+        >
+          <img
+            src={resolveImage(certificate.image)}
+            alt={`${label} membership certificate for ${BRAND_NAME}`}
+            className="mx-auto block h-auto w-full"
+          />
+        </div>
+
+        <div className="flex flex-col gap-2 p-4 sm:flex-row">
+          {certificate.pdf && (
+            <a
+              href={certificate.pdf}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={`flex flex-1 items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-3 font-bitter text-sm font-bold text-white shadow-[0_8px_20px_rgba(37,99,235,0.24)] transition hover:bg-blue-700 active:scale-95 ${focusRing}`}
+            >
+              <Icon name="download" className="h-4 w-4" />
+              Download PDF
+              <span className="sr-only">(opens in a new tab)</span>
+            </a>
+          )}
+          {href && (
+            <a
+              href={href}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={`flex flex-1 items-center justify-center gap-2 rounded-xl border border-neutral-300 bg-white px-5 py-3 font-bitter text-sm font-bold text-neutral-800 transition hover:bg-neutral-50 active:scale-95 ${focusRing}`}
+            >
+              Visit {label}
+              <Icon name="external" className="h-4 w-4" />
+              <span className="sr-only">(opens in a new tab)</span>
+            </a>
+          )}
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
 // ============================================================
 // FOOTER
 // ============================================================
 
 function SiteFooter({
-  showBanner = true,
   structuredData = true,
   className = "",
 }) {
@@ -444,10 +491,18 @@ function SiteFooter({
   const [qrOpen, setQrOpen] = useState(false);
   const qrTriggerRef = useRef(null);
 
+  const [certOpen, setCertOpen] = useState(null);
+  const certTriggerRef = useRef(null);
+
   const openQr = useCallback(() => setQrOpen(true), []);
   const closeQr = useCallback(() => {
     setQrOpen(false);
     requestAnimationFrame(() => qrTriggerRef.current?.focus());
+  }, []);
+
+  const closeCert = useCallback(() => {
+    setCertOpen(null);
+    requestAnimationFrame(() => certTriggerRef.current?.focus());
   }, []);
 
   const scrollWindowTo = (y) => {
@@ -461,8 +516,6 @@ function SiteFooter({
 
   const scrollToTop = () => scrollWindowTo(0);
 
-  // Same-page section links scroll smoothly; from other pages the router
-  // navigates and the home page reads location.state.scrollTo.
   const handleSection = (event, section) => {
     if (
       event.defaultPrevented ||
@@ -493,7 +546,19 @@ function SiteFooter({
     return location.pathname === item.to;
   };
 
-  const renderLink = (item, cls = linkClass) => {
+  const renderLink = (item, cls = policyLinkClass, withArrow = false) => {
+    const content = (
+      <>
+        <span>{item.label}</span>
+        {withArrow && (
+          <Icon
+            name="arrow"
+            className="h-5 w-5 -translate-x-2 text-blue-200 opacity-0 transition duration-300 group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:translate-x-0 group-focus-visible:opacity-100 motion-reduce:transition-none"
+          />
+        )}
+      </>
+    );
+
     if (item.href) {
       return (
         <a
@@ -503,7 +568,7 @@ function SiteFooter({
             ? { target: "_blank", rel: "noopener noreferrer" }
             : {})}
         >
-          {item.label}
+          {content}
           {item.external && (
             <span className="sr-only"> (opens in a new tab)</span>
           )}
@@ -530,7 +595,7 @@ function SiteFooter({
         aria-current={isCurrent(item) ? "page" : undefined}
         className={cls}
       >
-        {item.label}
+        {content}
       </Link>
     );
   };
@@ -564,14 +629,17 @@ function SiteFooter({
 
   return (
     <>
-      {/* Only the dialog animates now. Names are prefixed "sf-" so they
-          can't collide with the navbar or page styles. */}
       <style>{`
         @media (prefers-reduced-motion: no-preference) {
           @keyframes sf-fade { from { opacity: 0; } to { opacity: 1; } }
           @keyframes sf-pop { from { opacity: 0; transform: translateY(10px) scale(.97); } to { opacity: 1; transform: none; } }
           .sf-fade { animation: sf-fade .2s ease-out both; }
           .sf-pop { animation: sf-pop .25s cubic-bezier(.2,.7,.2,1) both; }
+        }
+        .sf-wordmark {
+          background: linear-gradient(180deg, #ffffff 0%, #93c5fd 45%, rgba(147,197,253,0) 100%);
+          -webkit-background-clip: text; background-clip: text;
+          -webkit-text-fill-color: transparent; color: transparent;
         }
       `}</style>
 
@@ -584,311 +652,280 @@ function SiteFooter({
         />
       )}
 
-      {/* scroll-mt keeps the footer clear of the fixed navbar when it is
-          scrolled or linked to. Nothing inside uses a z-index above the page
-          content, so it always sits beneath the navbar layers. */}
+      {/* Exactly one screen tall on desktop (h-[100dvh]); on small screens it
+          grows with its content so nothing is clipped. Top padding uses
+          --navbar-height (fallback 5.5rem) so the fixed navbar has room when
+          the page is scrolled to the bottom. No z-index: stays under navbar. */}
       <footer
         id="site-footer"
         aria-labelledby="site-footer-heading"
-        className={`w-full max-w-full shrink-0 scroll-mt-28 ${className}`}
+        className={`relative isolate flex min-h-[100dvh] w-full max-w-full shrink-0 flex-col overflow-hidden bg-blue-700 pt-[calc(var(--navbar-height,5.5rem)+0.75rem)] text-white lg:h-[100dvh] ${className}`}
       >
         <h2 id="site-footer-heading" className="sr-only">
           {BRAND_NAME} site footer
         </h2>
 
-        {/* Warm paper surface, hairline border, soft shadow */}
-        <div className="w-full max-w-full overflow-hidden rounded-3xl border border-black/[0.07] bg-[#F5F4ED] shadow-[0_12px_40px_rgba(7,31,79,0.08)] sm:rounded-[2rem]">
-          {/* ── BRAND PANEL (inset, so it reads as a card on paper) ── */}
-          {showBanner && (
-            <div className="p-2.5 sm:p-3">
-              <section
-                aria-labelledby="footer-brand-heading"
-                className="relative isolate overflow-hidden rounded-[1.4rem] bg-blue-950 px-5 py-6 sm:rounded-3xl sm:px-8 lg:px-10"
+        <div className="flex min-h-0 w-full flex-1 flex-col justify-between gap-6 px-5 sm:px-8 lg:gap-[2vh] lg:px-14 xl:px-20">
+          {/* ── MAIN: headline + browse | tour select + contact ── */}
+          <div className="grid flex-1 content-center gap-6 py-6 lg:grid-cols-[1.15fr_1fr] lg:py-0 lg:items-center lg:gap-16">
+            <div className="min-w-0">
+              <p
+                id="footer-brand-heading"
+                className="font-frank text-[clamp(2.5rem,9vw,4rem)] font-bold leading-[0.95] tracking-tight text-white lg:text-[clamp(2.75rem,min(6.5vw,11vh),7rem)]"
               >
-                <img
-                  src={footerBgImage}
-                  alt=""
-                  aria-hidden="true"
-                  loading="lazy"
-                  decoding="async"
-                  className="pointer-events-none absolute inset-0 -z-20 h-full w-full object-cover"
+                Explore beyond the ordinary.
+              </p>
+
+              <Link
+                to="/tours"
+                className={`group mt-6 hidden min-h-12 lg:inline-flex items-center justify-center gap-2 rounded-full border border-blue-200 px-7 py-3 font-bitter text-sm font-bold text-white transition duration-200 hover:bg-blue-600 active:scale-[0.98] motion-reduce:transition-none lg:mt-[3vh] ${focusRingLight}`}
+              >
+                Browse all tours
+                <Icon
+                  name="arrow"
+                  className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1 motion-reduce:transition-none"
                 />
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 -z-10 bg-blue-950/80"
-                />
+              </Link>
 
-                <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between lg:gap-10">
-                  <div className="min-w-0">
-                    <Link
-                      to="/"
-                      aria-label={`${BRAND_NAME} home`}
-                      onClick={(event) => handleSection(event, "top")}
-                      className={`inline-block rounded-md ${focusRingLight}`}
-                    >
-                      <img
-                        src={LOGO_SRC}
-                        alt={BRAND_NAME}
-                        loading="lazy"
-                        decoding="async"
-                        className="h-11 w-auto object-contain object-left brightness-0 invert sm:h-12"
-                      />
-                    </Link>
-
-                    <p
-                      id="footer-brand-heading"
-                      className="mt-4 font-frank text-2xl font-bold leading-tight text-white sm:text-3xl lg:text-[2.1rem]"
-                    >
-                      Explore beyond the ordinary.
-                    </p>
-
-                    <p className="mt-2 max-w-xl font-bitter text-sm leading-relaxed text-blue-100/90 sm:text-[15px]">
-                      {BLURB}
-                    </p>
-                  </div>
-
-                  <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center lg:shrink-0">
-                    <Link
-                      to="/tours"
-                      className={`group inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-white px-6 py-2.5 font-bitter text-sm font-bold text-blue-950 transition duration-200 hover:bg-blue-50 active:scale-[0.98] motion-reduce:transition-none ${focusRingLight}`}
-                    >
-                      Browse tours
-                      <Icon
-                        name="arrow"
-                        className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none"
-                      />
-                    </Link>
-
-                    <Link
-                      to="/policies"
-                      className={`inline-flex min-h-11 items-center justify-center rounded-full border border-white/30 px-6 py-2.5 font-bitter text-sm font-bold text-white transition duration-200 hover:bg-white/10 active:scale-[0.98] motion-reduce:transition-none ${focusRingLight}`}
-                    >
-                      How booking works
-                    </Link>
-                  </div>
-                </div>
-              </section>
+              <nav aria-labelledby="footer-policies" className="mt-6 hidden lg:mt-[3vh] lg:block">
+                <h3
+                  id="footer-policies"
+                  className="mb-1 font-bitter text-sm font-semibold text-blue-100"
+                >
+                  Before you book
+                </h3>
+                <ul className="flex max-w-xl flex-wrap gap-x-5">
+                  {policyLinks.map((item, i) => (
+                    <li key={item.label}>
+                      {renderLink(
+                        item,
+                        i === 0
+                          ? `${policyLinkClass} font-semibold !text-white underline`
+                          : policyLinkClass,
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </nav>
             </div>
-          )}
 
-          {/* ── LINK COLUMNS + CONTACT & FOLLOW ──────────────── */}
-          <div
-            className={`grid grid-cols-2 gap-x-6 gap-y-6 px-5 pb-6 sm:px-8 lg:grid-cols-[0.6fr_1.1fr_2fr] lg:gap-x-8 lg:px-10 ${
-              showBanner ? "pt-3" : "pt-7"
-            }`}
-          >
-            <nav aria-labelledby="footer-tours" className="min-w-0">
-              <ColumnHeading id="footer-tours">Tours</ColumnHeading>
-              <ul>
-                {tourLinks.map((item) => (
-                  <li key={item.label}>{renderLink(item)}</li>
-                ))}
-              </ul>
-            </nav>
+            <div className="min-w-0">
+              {/* TourSelect sits straight on the blue (no white card);
+                  its own outer padding is cancelled so only its pill shows. */}
+              <div className="[&>div:first-child]:p-0">
+                <TourSelect />
+              </div>
 
-            <nav aria-labelledby="footer-policies" className="min-w-0">
-              <ColumnHeading id="footer-policies">
-                Before you book
-              </ColumnHeading>
-              <ul className="lg:grid lg:grid-flow-col lg:grid-cols-2 lg:grid-rows-4 lg:gap-x-5">
-                {policyLinks.map((item) => (
-                  <li key={item.label}>{renderLink(item)}</li>
-                ))}
-              </ul>
-            </nav>
+              {/* WhatsApp underneath, Instagram QR beside it */}
+              <div className="mt-3 grid grid-cols-2 gap-3 sm:flex sm:items-stretch">
+                <a
+                  href={WHATSAPP_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={`inline-flex min-h-14 flex-1 items-center justify-center gap-2 rounded-2xl bg-green-500 px-4 sm:px-5 font-bitter text-sm font-bold text-white transition-colors duration-200 hover:bg-green-400 motion-reduce:transition-none ${focusRingLight}`}
+                >
+                  <WhatsAppIcon className="h-5 w-5" />
+                  Chat on WhatsApp
+                  <span className="sr-only">(opens in a new tab)</span>
+                </a>
 
-            {/* Contact + Instagram in one card */}
-            <section
-              aria-labelledby="footer-contact"
-              className="col-span-2 min-w-0 lg:col-span-1"
-            >
-              <ColumnHeading id="footer-contact">
-                Contact &amp; follow
-              </ColumnHeading>
-
-              <div className="flex flex-col gap-4 rounded-2xl border border-black/[0.07] bg-white p-4 sm:flex-row sm:items-center sm:gap-5">
-                <address className="min-w-0 flex-1 space-y-2.5 not-italic">
-                  <a
-                    href={`mailto:${CONTACT_EMAIL}`}
-                    className={`group block rounded-lg ${focusRing}`}
-                  >
-                    <InfoRow icon="mail" label="Email">
-                      <span className="[overflow-wrap:anywhere] decoration-blue-300 underline-offset-4 group-hover:underline">
-                        {CONTACT_EMAIL}
-                      </span>
-                    </InfoRow>
-                  </a>
-
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                    <a
-                      href={`tel:${CONTACT_TEL}`}
-                      className={`group block min-w-0 rounded-lg ${focusRing}`}
-                    >
-                      <InfoRow icon="phone" label="Phone">
-                        <span className="decoration-blue-300 underline-offset-4 group-hover:underline">
-                          {CONTACT_NUMBER}
-                        </span>
-                      </InfoRow>
-                    </a>
-
-                    <a
-                      href={WHATSAPP_URL}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className={`inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border border-green-600/25 bg-green-50 px-2.5 font-bitter text-xs font-semibold text-green-900 transition-colors duration-200 hover:bg-green-100 motion-reduce:transition-none ${focusRing}`}
-                    >
-                      <WhatsAppIcon className="h-3.5 w-3.5 text-green-600" />
-                      WhatsApp
-                      <span className="sr-only">(opens in a new tab)</span>
-                    </a>
-                  </div>
-
-                  <div className="group">
-                    <InfoRow icon="pin" label="Based in">
-                      {LOCATION_TEXT}
-                    </InfoRow>
-                  </div>
-                </address>
-
-                <span
-                  aria-hidden="true"
-                  className="hidden w-px self-stretch bg-black/[0.07] sm:block"
-                />
+                {/* Phones: link straight to the profile (you can't scan your own screen) */}
+                <a
+                  href={INSTAGRAM_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={`flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-blue-600 px-4 font-bitter text-sm font-bold text-white transition-colors duration-200 hover:bg-blue-500 sm:hidden ${focusRingLight}`}
+                >
+                  <Icon name="instagram" className="h-5 w-5" />
+                  Instagram
+                  <span className="sr-only">(opens in a new tab)</span>
+                </a>
 
                 <button
                   ref={qrTriggerRef}
                   type="button"
                   onClick={openQr}
                   aria-haspopup="dialog"
-                  className={`group flex shrink-0 items-center gap-3 rounded-xl text-left sm:w-[104px] sm:flex-col sm:gap-1.5 sm:text-center ${focusRing}`}
+                  className={`group hidden items-center gap-3 rounded-2xl bg-blue-600 p-2 pr-5 sm:flex text-left transition-colors duration-200 hover:bg-blue-500 motion-reduce:transition-none ${focusRingLight}`}
                 >
                   <img
                     src={INSTAGRAM_QR}
                     alt=""
                     loading="lazy"
-                    className="h-20 w-20 shrink-0 rounded-lg bg-white object-contain p-1 ring-1 ring-black/[0.07] transition duration-200 group-hover:ring-blue-300 sm:h-24 sm:w-24 motion-reduce:transition-none"
+                    className="h-12 w-12 shrink-0 rounded-lg bg-white object-contain p-1"
                   />
-                  <span className="min-w-0">
-                    <span className="flex items-center gap-1.5 font-bitter text-xs font-semibold text-neutral-800 sm:justify-center">
-                      <Icon name="instagram" className="h-3.5 w-3.5 text-blue-600" />
-                      Instagram
-                    </span>
-                    <span className="mt-1 block font-bitter text-xs leading-snug text-neutral-600 sm:sr-only">
-                      Scan or tap to follow our tours and guest moments.
-                    </span>
+                  <span className="flex items-center gap-1.5 font-bitter text-sm font-bold text-white">
+                    <Icon name="instagram" className="h-4 w-4 text-blue-100" />
+                    Follow us
                   </span>
                 </button>
               </div>
-            </section>
+            </div>
           </div>
 
-          {/* ── AFFILIATIONS + PAYMENTS ──────────────────────── */}
-          <div className="border-t border-black/[0.07] px-5 py-3.5 sm:px-8 lg:px-10">
-            <div className="flex flex-col items-center gap-4 lg:flex-row lg:justify-between lg:gap-8">
-              <div className="flex flex-col items-center gap-3 sm:flex-row sm:gap-5">
-                <p className="shrink-0 font-bitter text-xs font-medium text-neutral-500">
-                  Proudly affiliated with
-                </p>
+          {/* ── TRUST: affiliations + payments ──
+              White strip with the Table Mountain cutout along the bottom edge.
+              Negative margins cancel the parent's horizontal padding so it runs
+              edge to edge; matching padding keeps content aligned. The mountain
+              fades in from the left (near white) to full strength on the right. */}
+          <div className="relative -mx-5 hidden shrink-0 overflow-hidden border-t border-blue-500 bg-white px-5 sm:-mx-8 sm:px-8 md:block lg:-mx-14 lg:px-14 xl:-mx-20 xl:px-20" style={{ minHeight: "min(8.6vw, 18vh)" }}>
+            {/* Mountain as a CSS background (not an <img>) so any global img
+                rules (fade-ins, lazy reveals, opacity resets) can't hide it */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 z-0 translate-y-2"
+              style={{
+                backgroundImage: `url("${trustBgImage}")`,
+                backgroundRepeat: "no-repeat",
+                backgroundSize: "100% auto",
+                backgroundPosition: "center bottom",
+              }}
+            />
+            {/* Left-to-right white fade (instead of an image mask, which can
+                fail to repaint): near white behind the logos, clear on the right */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 z-[1] bg-gradient-to-r from-white from-10% via-white/80 to-transparent"
+            />
 
-                <ul
-                  aria-label="Affiliations"
-                  className="flex flex-wrap items-center justify-center gap-x-6 gap-y-3"
-                >
-                  {affiliations.map(({ label, logo, href }) => {
-                    const img = (
-                      <img
-                        src={logo}
-                        alt={label}
-                        loading="lazy"
-                        decoding="async"
-                        className="h-8 w-auto max-w-[110px] object-contain sm:h-9 sm:max-w-[130px]"
-                      />
-                    );
+            <div className="relative z-10 flex flex-col gap-4 py-5 lg:flex-row lg:items-center lg:justify-between lg:gap-8">
+              <ul
+                aria-label="Affiliations"
+                className="flex flex-wrap items-center gap-3 lg:gap-4"
+              >
+                {affiliations.map((affiliation) => {
+                  const { label, logo, href, certificate } = affiliation;
+                  const img = (
+                    <img
+                      src={logo}
+                      alt={label}
+                      loading="lazy"
+                      decoding="async"
+                      className="h-[clamp(2.5rem,6vh,3.5rem)] w-auto max-w-[170px] object-contain"
+                    />
+                  );
 
-                    return (
-                      <li key={label}>
-                        {href ? (
-                          <a
-                            href={href}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className={`block rounded-md transition hover:opacity-75 ${focusRing}`}
+                  return (
+                    <li
+                      key={label}
+                      className="flex items-center px-1 py-1"
+                    >
+                      {certificate ? (
+                        <button
+                          ref={certTriggerRef}
+                          type="button"
+                          onClick={() => setCertOpen(affiliation)}
+                          aria-haspopup="dialog"
+                          aria-label={`${label}: view membership certificate`}
+                          className={`group flex flex-col items-center gap-1 rounded-md transition hover:opacity-80 ${focusRing}`}
+                        >
+                          {img}
+                          <span
+                            aria-hidden="true"
+                            className="font-bitter text-[11px] font-semibold text-blue-700 underline decoration-blue-300 underline-offset-2"
                           >
-                            {img}
-                            <span className="sr-only">
-                              (opens in a new tab)
-                            </span>
-                          </a>
-                        ) : (
-                          img
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
+                            View certificate
+                          </span>
+                        </button>
+                      ) : href ? (
+                        <a
+                          href={href}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className={`block rounded-md transition hover:opacity-75 ${focusRing}`}
+                        >
+                          {img}
+                          <span className="sr-only">(opens in a new tab)</span>
+                        </a>
+                      ) : (
+                        img
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
 
-              <div className="flex flex-col items-center gap-3 sm:flex-row sm:gap-4">
-                <p className="shrink-0 font-bitter text-xs font-medium text-neutral-500">
-                  Secure payments
-                </p>
-
-                <ul
-                  aria-label="Accepted payment methods"
-                  className="flex flex-wrap items-center justify-center gap-2"
-                >
-                  {paymentMethods.map((method) => (
-                    <PaymentBadge key={method.glyph} {...method} />
-                  ))}
-                </ul>
-              </div>
+              <ul
+                aria-label="Accepted payment methods"
+                className="flex flex-wrap items-center gap-2"
+              >
+                {paymentMethods.map((method) => (
+                  <PaymentBadge key={method.glyph} {...method} />
+                ))}
+              </ul>
             </div>
           </div>
+        </div>
 
-          {/* ── BOTTOM BAR: white, black text, one blue rule ──── */}
-          <div className="border-t-2 border-blue-600 bg-white px-5 py-3.5 text-black sm:px-8 lg:px-10">
-            <div className="flex flex-col items-center gap-3 lg:flex-row lg:justify-between lg:gap-6">
-              <div className="flex min-w-0 items-center gap-3">
-                {/* Padded tile + object-contain so the flag is never cropped */}
-                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#F5F4ED] ring-1 ring-black/[0.07]">
-                  <img
-                    src="/icons/ZAR.png"
-                    alt={CURRENCY_ALT}
-                    className="h-7 w-7 object-contain"
-                  />
+        {/* Wordmark band (desktop, tall screens only). Fades out toward the bottom. */}
+        <div
+          aria-hidden="true"
+          className="relative hidden shrink-0 overflow-hidden lg:[@media(min-height:860px)]:block"
+        >
+          <img
+            src={footerBgImage}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            className="absolute inset-0 h-full w-full object-cover opacity-40"
+            style={{
+              WebkitMaskImage: "linear-gradient(to bottom, #000 0%, transparent 100%)",
+              maskImage: "linear-gradient(to bottom, #000 0%, transparent 100%)",
+            }}
+          />
+          <div className="sf-wordmark relative select-none whitespace-nowrap text-center font-frank text-[min(11vw,10vh)] font-bold leading-[0.85] tracking-tighter">
+            Cape Frontier
+          </div>
+        </div>
+
+        {/* ── BOTTOM BAR: white, black text, back to top ──── */}
+        <div className="shrink-0 border-t-4 border-blue-400 bg-white px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4 text-black sm:px-8 lg:px-14 xl:px-20">
+          <div className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-2 lg:flex lg:gap-6">
+            <div className="min-w-0 font-bitter">
+              <p className="text-[13px] font-bold leading-tight text-black sm:text-sm">
+                © {new Date().getFullYear()} {BRAND_NAME}
+              </p>
+              <p className="mt-0.5 flex flex-wrap items-center gap-x-1 text-xs text-black sm:text-[13px]">
+                Designed and built with
+                <HeartIcon className="h-[18px] w-[18px] shrink-0 text-rose-500" />
+                by
+                <span className="font-bold text-blue-700">
+                  F. Viljoen &amp; Conversites
                 </span>
-
-                <div className="min-w-0 font-bitter">
-                  <p className="text-sm font-bold text-black">
-                    © {new Date().getFullYear()} {BRAND_NAME}
-                  </p>
-                  <p className="mt-0.5 flex flex-wrap items-center gap-x-1 text-xs text-black sm:text-[13px]">
-                    Designed and built with
-                    <HeartIcon className="h-[18px] w-[18px] shrink-0 text-rose-500 sm:h-5 sm:w-5" />
-                    by
-                    <span className="font-bold text-blue-700">
-                      F. Viljoen &amp; FO Creative
-                    </span>
-                  </p>
-                </div>
-              </div>
-
-              <nav aria-label="Legal">
-                <ul className="flex flex-wrap items-center justify-center gap-1 lg:justify-end">
-                  {legalLinks.map((item) => (
-                    <li key={item.label}>
-                      {renderLink(item, legalLinkClass)}
-                    </li>
-                  ))}
-                </ul>
-              </nav>
+              </p>
             </div>
+
+            <button
+              type="button"
+              onClick={scrollToTop}
+              className={`group inline-flex min-h-11 items-center gap-2 rounded-full bg-blue-600 px-5 font-bitter text-sm font-bold text-white transition duration-200 hover:bg-blue-700 active:scale-95 motion-reduce:transition-none lg:order-3 ${focusRing}`}
+            >
+              Back to top
+              <Icon
+                name="arrow"
+                className="h-4 w-4 -rotate-90 transition-transform duration-200 group-hover:-translate-y-0.5 motion-reduce:transition-none"
+              />
+            </button>
+
+            <nav aria-label="Legal" className="col-span-2 lg:order-2 lg:ml-auto">
+              <ul className="flex flex-wrap items-center gap-1 lg:justify-end">
+                {legalLinks.map((item, i) => (
+                  <li key={item.label} className={i > 1 ? "hidden sm:block" : undefined}>
+                    {renderLink(item, legalLinkClass)}
+                  </li>
+                ))}
+              </ul>
+            </nav>
           </div>
         </div>
       </footer>
 
       {qrOpen && typeof document !== "undefined" && (
         <InstagramDialog onClose={closeQr} />
+      )}
+
+      {certOpen && typeof document !== "undefined" && (
+        <CertificateDialog affiliation={certOpen} onClose={closeCert} />
       )}
     </>
   );

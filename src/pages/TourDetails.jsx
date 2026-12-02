@@ -1439,12 +1439,12 @@ export default function TourDetails() {
           </div>
         </section>
 
-        {/* CONTACT OPTIONS */}
+        {/* CONTACT OPTIONS
         <section className="max-w-5xl mx-auto flex justify-center border border-black/5 px-4 sm:px-5">
           <ContactPlatforms />
-        </section>
+        </section> */}
 
-        <section className="max-w-5xl mx-auto flex justify-center border border-black/5 py-10 lg:py-12">
+        <section className="w-full mx-auto flex justify-center ">
           <SiteFooter />
         </section>
       </main>

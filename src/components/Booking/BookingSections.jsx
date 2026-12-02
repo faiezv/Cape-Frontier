@@ -489,6 +489,8 @@ export function TravellerDetailsSection({
 }
 
 // ─── Section 2 — Group size ──────────────────────────────────────
+// compact (default false): used by the booking drawer only. Hides the number,
+// title, description and the Cancel / Reset / Confirm row.
 export function GroupSizeSection({
   tour,
   seatAssignments,
@@ -506,6 +508,8 @@ export function GroupSizeSection({
   onOpenEditor,
   onCancelEdit,
   onConfirm,
+  hideVehicle = false,
+  compact = false,
 }) {
   const nav = useNavigate();
   const taken = participantCount;
@@ -515,20 +519,22 @@ export function GroupSizeSection({
 
   return (
     <div className="w-full min-w-0 rounded-[1.75rem] border border-black/5 bg-white p-4 shadow-[0_12px_32px_rgba(0,0,0,0.04)] transition-all duration-500 group-hover/right:border-green-200/80 group-hover/right:shadow-[0_16px_42px_rgba(34,197,94,0.08)] sm:p-5">
-      <div className="mb-4 flex items-center gap-3">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-blue-100 text-sm font-bold text-blue-700 ring-1 ring-blue-200">
-          2
-        </span>
-        <div className="min-w-0">
-          <h3 className="font-frank text-2xl leading-none text-neutral-950">
-            Group size
-          </h3>
-          <p className="mt-1 text-xs text-neutral-500">
-            Use + and − to add guests to the vehicle. Tap a filled seat to
-            remove it.
-          </p>
+      {!compact && (
+        <div className="mb-4 flex items-center gap-3">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-blue-100 text-sm font-bold text-blue-700 ring-1 ring-blue-200">
+            2
+          </span>
+          <div className="min-w-0">
+            <h3 className="font-frank text-2xl leading-none text-neutral-950">
+              Group size
+            </h3>
+            <p className="mt-1 text-xs text-neutral-500">
+              Use + and − to add guests to the vehicle. Tap a filled seat to
+              remove it.
+            </p>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* SUMMARY (collapsed) */}
       <div
@@ -583,7 +589,11 @@ export function GroupSizeSection({
 
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:gap-6">
           {/* LEFT: + / - PER AGE GROUP */}
-          <div className="mx-auto w-full max-w-md shrink-0 space-y-2 lg:mx-0 lg:w-72 lg:max-w-none">
+          <div
+            className={`mx-auto w-full shrink-0 space-y-2 ${
+              hideVehicle ? "" : "max-w-md lg:mx-0 lg:w-72 lg:max-w-none"
+            }`}
+          >
             {GUEST_BANDS.map((band) => {
               const count = bandCounts[band.key] || 0;
               const c = BAND_COLORS[band.key];
@@ -647,13 +657,15 @@ export function GroupSizeSection({
           </div>
 
           {/* RIGHT: VEHICLES */}
-          <div className="min-w-0 flex-1">
-            <VehicleSeating
-              seatAssignments={seatAssignments}
-              onSeatTap={onSeatTap}
-              maxGuests={maxGuests}
-            />
-          </div>
+          {!hideVehicle && (
+            <div className="min-w-0 flex-1">
+              <VehicleSeating
+                seatAssignments={seatAssignments}
+                onSeatTap={onSeatTap}
+                maxGuests={maxGuests}
+              />
+            </div>
+          )}
         </div>
 
         {atLimit && (
@@ -684,43 +696,53 @@ export function GroupSizeSection({
           </button>
         )}
 
-        <div className="mt-4 flex w-full flex-wrap items-center justify-center gap-2">
-          {hasSnapshot && (
+        {!compact && (
+          <div className="mt-4 flex w-full flex-wrap items-center justify-center gap-2">
+            {hasSnapshot && (
+              <button
+                type="button"
+                onClick={onCancelEdit}
+                className="rounded-xl px-3 py-2 text-sm font-bold text-neutral-500 transition hover:bg-neutral-100 hover:text-neutral-800"
+              >
+                Cancel
+              </button>
+            )}
             <button
               type="button"
-              onClick={onCancelEdit}
-              className="rounded-xl px-3 py-2 text-sm font-bold text-neutral-500 transition hover:bg-neutral-100 hover:text-neutral-800"
+              onClick={onResetSeats}
+              className="rounded-xl border border-neutral-200 bg-white px-3 py-2 text-sm font-bold text-neutral-600 transition hover:border-red-200 hover:bg-red-50 hover:text-red-600"
             >
-              Cancel
+              Reset
             </button>
-          )}
-          <button
-            type="button"
-            onClick={onResetSeats}
-            className="rounded-xl border border-neutral-200 bg-white px-3 py-2 text-sm font-bold text-neutral-600 transition hover:border-red-200 hover:bg-red-50 hover:text-red-600"
-          >
-            Reset
-          </button>
-          <button
-            type="button"
-            onClick={onConfirm}
-            disabled={!canConfirm}
-            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-neutral-900 px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-green-600 disabled:cursor-not-allowed disabled:bg-neutral-300 disabled:text-neutral-500 disabled:hover:bg-neutral-300"
-          >
-            <CheckIcon className="h-4 w-4" />
-            Confirm {taken}
-          </button>
-        </div>
+            <button
+              type="button"
+              onClick={onConfirm}
+              disabled={!canConfirm}
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-neutral-900 px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-green-600 disabled:cursor-not-allowed disabled:bg-neutral-300 disabled:text-neutral-500 disabled:hover:bg-neutral-300"
+            >
+              <CheckIcon className="h-4 w-4" />
+              Confirm {taken}
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );
 }
 
 // ─── Section 3 — Pickup location ─────────────────────────────────
+// compact (default false): used by the booking drawer only. Hides the number,
+// title and description, and keeps the search + map visible even after a
+// pickup point is set (the drawer has no confirm step).
+//
+// showMap (default true): when false the map is not rendered at all and its
+// space is collapsed. When it turns true the map is mounted (so Leaflet measures
+// its real size), the row slides open and the map eases in on the found location.
 export function PickupLocationSection({
   formData,
   onInputChange,
   showPicker,
+  showMap = true,
   pendingPickup,
   markerPosition,
   mapCenter,
@@ -732,22 +754,25 @@ export function PickupLocationSection({
   onReset,
   onChangeClick,
   pickupFeedbackRef,
+  compact = false,
 }) {
   return (
     <div className="w-full min-w-0 rounded-[1.75rem] border border-black/5 bg-white p-4 shadow-[0_12px_32px_rgba(0,0,0,0.04)] transition-all duration-500 group-hover/right:border-green-200/80 group-hover/right:shadow-[0_16px_42px_rgba(34,197,94,0.08)] sm:p-5">
-      <div className="mb-4 flex items-center gap-3">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-sky-100 text-sm font-bold text-sky-700 ring-1 ring-sky-200">
-          3
-        </span>
-        <div className="min-w-0">
-          <h3 className="font-frank text-2xl leading-none text-neutral-950">
-            Pickup location
-          </h3>
-          <p className="mt-1 text-xs text-neutral-500">
-            Enter an address and search, or click directly on the map.
-          </p>
+      {!compact && (
+        <div className="mb-4 flex items-center gap-3">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-sky-100 text-sm font-bold text-sky-700 ring-1 ring-sky-200">
+            3
+          </span>
+          <div className="min-w-0">
+            <h3 className="font-frank text-2xl leading-none text-neutral-950">
+              Pickup location
+            </h3>
+            <p className="mt-1 text-xs text-neutral-500">
+              Enter an address and search, or click directly on the map.
+            </p>
+          </div>
         </div>
-      </div>
+      )}
 
       {formData.pickupCoords && !showPicker && (
         <div
@@ -773,11 +798,11 @@ export function PickupLocationSection({
         </div>
       )}
 
-      {!formData.pickupCoords && (
+      {(compact || !formData.pickupCoords) && (
         <div
-          className={`w-full min-w-0 transition-all duration-500 ease-out ${showPicker ? "max-h-[560px] opacity-100" : "max-h-0 overflow-hidden opacity-0"}`}
+          className={`w-full min-w-0 transition-all duration-500 ease-out ${showPicker ? "max-h-[640px] opacity-100" : "max-h-0 overflow-hidden opacity-0"}`}
         >
-          <div className="mb-4 flex w-full min-w-0 flex-col gap-3 md:flex-row">
+          <div className="flex w-full min-w-0 flex-col gap-3 md:flex-row">
             <input
               name="pickupLocation"
               placeholder="Hotel, guesthouse, Airbnb, or pickup point"
@@ -812,35 +837,69 @@ export function PickupLocationSection({
               )}
             </div>
           </div>
-          <ClientOnly
-            fallback={
-              <div
-                style={{
-                  height: "260px",
-                  background: "#f0f0f0",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  borderRadius: "1rem",
-                }}
-              >
-                Loading map...
-              </div>
-            }
+
+          {/* Collapsing map reveal: 0fr → 1fr slides the row open smoothly */}
+          <div
+            aria-hidden={!showMap}
+            className={`grid transition-[grid-template-rows,opacity] duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+              showMap
+                ? "grid-rows-[1fr] opacity-100"
+                : "grid-rows-[0fr] opacity-0"
+            }`}
           >
-            <Suspense fallback={<div style={{ height: "260px" }} />}>
-              <Map
-                center={[mapCenter.lat, mapCenter.lng]}
-                markerPosition={markerPosition}
-                onPick={onMapPick}
-              />
-            </Suspense>
-          </ClientOnly>
+            <div className="min-h-0 overflow-hidden">
+              {showMap && (
+                <div
+                  className="overflow-hidden rounded-2xl pt-4"
+                  style={{
+                    animation:
+                      "pickupMapIn 0.9s cubic-bezier(0.16,1,0.3,1) both",
+                  }}
+                >
+                  <ClientOnly
+                    fallback={
+                      <div
+                        style={{
+                          height: "260px",
+                          background: "#f0f0f0",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          borderRadius: "1rem",
+                        }}
+                      >
+                        Loading map...
+                      </div>
+                    }
+                  >
+                    <Suspense fallback={<div style={{ height: "260px" }} />}>
+                      <Map
+                        center={[mapCenter.lat, mapCenter.lng]}
+                        markerPosition={markerPosition}
+                        onPick={onMapPick}
+                      />
+                    </Suspense>
+                  </ClientOnly>
+                </div>
+              )}
+            </div>
+          </div>
+
           {locationError && (
             <p className="mt-3 w-full rounded-xl bg-red-50 p-3 text-sm text-red-600">
               {locationError}
             </p>
           )}
+
+          <style>{`
+            @keyframes pickupMapIn {
+              from { opacity: 0; transform: scale(1.06); }
+              to   { opacity: 1; transform: scale(1); }
+            }
+            @media (prefers-reduced-motion: reduce) {
+              .pickup-map-reveal { animation: none !important; }
+            }
+          `}</style>
         </div>
       )}
     </div>

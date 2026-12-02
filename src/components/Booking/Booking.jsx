@@ -9,7 +9,7 @@ import React, {
 import { useLocation, useNavigate } from "react-router-dom";
 import gsap from "gsap";
 
-import CheckoutSummary from "./CheckoutSummary";
+import CheckoutSummary, { PRIVATE_TOUR_EXTRA_KEY } from "./CheckoutSummary";
 import TourOptions from "../TourDetails/TourOptions.jsx";
 import KidsActivities from "../TourDetails/KidsActivities.jsx";
 import { KIDS_ACTIVITIES } from "../../data/kidsActivities.js";
@@ -146,6 +146,21 @@ const Booking = ({ embeddedTour, bookingData }) => {
   const [verifiedToken, setVerifiedToken] = useState(null);
   const [verifyRetry, setVerifyRetry] = useState(0);
 
+  // ─── Private tour (price on request) ─────────────────────────
+  const privateRequested = !!formData.selectedExtras?.[PRIVATE_TOUR_EXTRA_KEY];
+
+  // The private flag has no price: keep it out of pricing + verification.
+  const engineExtras = useMemo(() => {
+    const { [PRIVATE_TOUR_EXTRA_KEY]: _ignored, ...rest } =
+      formData.selectedExtras || {};
+    return rest;
+  }, [formData.selectedExtras]);
+
+  // Toggling private on/off must never leave an old error banner behind.
+  useEffect(() => {
+    setSubmitError("");
+  }, [privateRequested]);
+
   // ─── Derived seat state ──────────────────────────────────────
   const seatDerived = useMemo(
     () => deriveSeatState(formData.seatAssignments),
@@ -255,7 +270,7 @@ const Booking = ({ embeddedTour, bookingData }) => {
         currency,
         live,
         selectedOption: formData.selectedOption,
-        selectedExtras: formData.selectedExtras || {},
+        selectedExtras: engineExtras,
         formData,
         kidsActivities: KIDS_ACTIVITIES,
       }),
@@ -266,7 +281,7 @@ const Booking = ({ embeddedTour, bookingData }) => {
       currency,
       live,
       formData.selectedOption,
-      formData.selectedExtras,
+      engineExtras,
       formData.isPrivate,
       formData.isCustom,
       formData.selectedKidsActivity,
@@ -490,6 +505,10 @@ const Booking = ({ embeddedTour, bookingData }) => {
     e.preventDefault();
     setSubmitError("");
 
+    // Read the flag at click time so a stale closure can't send a private
+    // request down the paid path.
+    const isPrivateNow = !!formData.selectedExtras?.[PRIVATE_TOUR_EXTRA_KEY];
+
     const requiredFields = [
       "fullName",
       "mobile",
@@ -513,15 +532,20 @@ const Booking = ({ embeddedTour, bookingData }) => {
       return;
     }
 
-    if (verifyStatus === "failed") {
-      setVerifyRetry((n) => n + 1);
-      return;
+    // Paid bookings only. A private request has nothing to verify.
+    if (!isPrivateNow) {
+      if (verifyStatus === "failed") {
+        setVerifyRetry((n) => n + 1);
+        return;
+      }
+
+      if (verifyStatus !== "verified" && !pricing.isCustomQuote) {
+        setSubmitError("Please wait for the price to be verified.");
+        return;
+      }
     }
 
-    if (verifyStatus !== "verified" && !pricing.isCustomQuote) {
-      setSubmitError("Please wait for the price to be verified.");
-      return;
-    }
+    const zero = (v) => (isPrivateNow ? 0 : v);
 
     const bookingDetails = {
       ...formData,
@@ -537,20 +561,20 @@ const Booking = ({ embeddedTour, bookingData }) => {
         : [],
       selectedExtras: formData.selectedExtras || {},
       selectedKidsActivity: formData.selectedKidsActivity,
-      kidsActivityFee: pricing.kidsActivityTotal,
+      kidsActivityFee: zero(pricing.kidsActivityTotal),
       seatAssignments: formData.seatAssignments,
       pricingOptions: {
-        isPrivate: formData.isPrivate,
+        isPrivate: formData.isPrivate || isPrivateNow,
         isCustom: formData.isCustom,
-        privateFee: pricing.privateFee,
-        customFee: pricing.customFee,
-        groupDiscountPercent: pricing.groupDiscountPercent,
-        groupDiscountAmount: pricing.groupDiscountAmount,
-        subtotalBeforeGroupDiscount: pricing.originalSubtotal,
-        discountedTourSubtotal: pricing.discountedSubtotal,
-        extrasTotal: pricing.extrasTotal,
-        kidsActivityFee: pricing.kidsActivityTotal,
-        estimatedTotal: pricing.finalTotal,
+        privateFee: zero(pricing.privateFee),
+        customFee: zero(pricing.customFee),
+        groupDiscountPercent: zero(pricing.groupDiscountPercent),
+        groupDiscountAmount: zero(pricing.groupDiscountAmount),
+        subtotalBeforeGroupDiscount: zero(pricing.originalSubtotal),
+        discountedTourSubtotal: zero(pricing.discountedSubtotal),
+        extrasTotal: zero(pricing.extrasTotal),
+        kidsActivityFee: zero(pricing.kidsActivityTotal),
+        estimatedTotal: zero(pricing.finalTotal),
         currency,
       },
     };
@@ -562,8 +586,10 @@ const Booking = ({ embeddedTour, bookingData }) => {
           tour,
           bookingDetails,
           selectedCurrency: currency,
-          priceToken: verifiedToken || undefined,
+          // A private request has no verified price, so never send a token
+          priceToken: isPrivateNow ? undefined : verifiedToken || undefined,
           isCustomQuote: pricing.isCustomQuote || undefined,
+          isPrivateTourRequest: isPrivateNow || undefined,
         },
       });
     } finally {
@@ -795,8 +821,17 @@ const Booking = ({ embeddedTour, bookingData }) => {
     return () => ctx.revert();
   }, [tour, isEmbedded]);
 
+  // ─── Price verification (paid bookings only) ─────────────────
   useEffect(() => {
     if (!tour) return;
+
+    // Private tour = quote request: nothing to verify.
+    if (privateRequested) {
+      setVerifyStatus("idle");
+      setVerifyError("");
+      setVerifiedToken(null);
+      return;
+    }
 
     if (pricing.isCustomQuote) {
       setVerifyStatus("idle");
@@ -837,7 +872,7 @@ const Booking = ({ embeddedTour, bookingData }) => {
             childAges,
             currency,
             selectedOption: formData.selectedOption,
-            selectedExtras: formData.selectedExtras || {},
+            selectedExtras: engineExtras,
             isPrivate: formData.isPrivate,
             isCustom: formData.isCustom,
             selectedKidsActivity: formData.selectedKidsActivity,
@@ -892,13 +927,15 @@ const Booking = ({ embeddedTour, bookingData }) => {
       clearTimeout(timer);
       controller.abort();
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     tour,
     adultCount,
     JSON.stringify(childAges),
     currency,
     formData.selectedOption,
-    JSON.stringify(formData.selectedExtras),
+    JSON.stringify(engineExtras),
+    privateRequested,
     formData.isPrivate,
     formData.isCustom,
     formData.selectedKidsActivity,

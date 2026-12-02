@@ -13,15 +13,17 @@ const formatOptionPrice = (amountZar, currency) => {
   return formatMoney(convertPrice(amount, currency), currency);
 };
 
+// compact (default false): used by the booking drawer only. Drops the extra
+// horizontal margin so the card lines up with the other drawer elements, keeps
+// the header title + hint on one row on small screens, and uses fewer columns.
 const TourOptions = ({
   tour,
   selectedOption,
   onOptionChange,
   currency,
+  compact = false,
 }) => {
-  const options = Array.isArray(tour?.options)
-    ? tour.options
-    : [];
+  const options = Array.isArray(tour?.options) ? tour.options : [];
 
   // Nothing to render if this tour has no options
   if (options.length === 0) {
@@ -29,9 +31,12 @@ const TourOptions = ({
   }
 
   return (
-    <section className="mx-auto w-full max-w-6xl px-4 sm:px-6">
+    <section
+      className={
+        compact ? "w-full" : "mx-auto w-full max-w-6xl px-4 sm:px-6"
+      }
+    >
       <div className="overflow-hidden rounded-2xl border border-black/10 bg-white shadow-[0_12px_35px_rgba(0,0,0,0.05)]">
-
         {/* ====================================================
             HEADER
         ==================================================== */}
@@ -41,13 +46,19 @@ const TourOptions = ({
             Select your experience
           </p>
 
-          <div className="mt-1 flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+          <div
+            className={`mt-1 flex ${
+              compact
+                ? "flex-row items-center justify-between gap-3"
+                : "flex-col gap-1 sm:flex-row sm:items-end sm:justify-between"
+            }`}
+          >
             <h2 className="font-frank text-xl font-bold text-neutral-950 sm:text-2xl">
               Choose an option
             </h2>
 
             {!selectedOption && (
-              <p className="text-xs font-medium text-neutral-400">
+              <p className="shrink-0 text-xs font-medium text-neutral-400">
                 Select an option to continue
               </p>
             )}
@@ -58,18 +69,19 @@ const TourOptions = ({
             OPTIONS
         ==================================================== */}
 
-        <div className="grid grid-cols-1 gap-2 p-2 sm:grid-cols-2 lg:grid-cols-4">
+        <div
+          className={`grid grid-cols-1 gap-2 p-2 ${
+            compact ? "sm:grid-cols-2" : "sm:grid-cols-2 lg:grid-cols-4"
+          }`}
+        >
           {options.map((option) => {
-            const isSelected =
-              selectedOption === option.id;
+            const isSelected = selectedOption === option.id;
 
             return (
               <button
                 key={option.id}
                 type="button"
-                onClick={() =>
-                  onOptionChange(option.id)
-                }
+                onClick={() => onOptionChange(option.id)}
                 aria-pressed={isSelected}
                 className={`
                   group relative overflow-hidden rounded-xl
@@ -83,18 +95,12 @@ const TourOptions = ({
                 `}
               >
                 <div className="p-4 sm:p-5">
-
-                  {/* ------------------------------------------
-                      TOP ROW
-                  ------------------------------------------ */}
-
+                  {/* TOP ROW */}
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <p
                         className={`text-[10px] font-bold uppercase tracking-[0.14em] transition-colors duration-300 ${
-                          isSelected
-                            ? "text-blue-200"
-                            : "text-neutral-400"
+                          isSelected ? "text-blue-200" : "text-neutral-400"
                         }`}
                       >
                         Option
@@ -105,21 +111,14 @@ const TourOptions = ({
                           mt-1 text-base font-bold leading-tight
                           transition-all duration-300
                           sm:text-lg
-                          ${
-                            isSelected
-                              ? "text-white"
-                              : "text-neutral-950"
-                          }
+                          ${isSelected ? "text-white" : "text-neutral-950"}
                         `}
                       >
-                        {option.name ||
-                          option.title ||
-                          "Option"}
+                        {option.name || option.title || "Option"}
                       </h3>
                     </div>
 
                     {/* Selected indicator */}
-
                     <span
                       className={`
                         flex h-6 w-6 shrink-0 items-center justify-center
@@ -136,21 +135,14 @@ const TourOptions = ({
                     </span>
                   </div>
 
-                  {/* ------------------------------------------
-                      PRICE (in the selected currency)
-                  ------------------------------------------ */}
-
+                  {/* PRICE (in the selected currency) */}
                   <div className="mt-4">
                     <span
                       className={`
                         font-frank text-2xl font-bold leading-none
                         transition-colors duration-300
                         sm:text-3xl
-                        ${
-                          isSelected
-                            ? "text-white"
-                            : "text-neutral-950"
-                        }
+                        ${isSelected ? "text-white" : "text-neutral-950"}
                       `}
                     >
                       {formatOptionPrice(option.pricePerPerson, currency)}
@@ -160,22 +152,14 @@ const TourOptions = ({
                       className={`
                         ml-1 text-[10px] font-bold uppercase tracking-wider
                         transition-colors duration-300
-                        ${
-                          isSelected
-                            ? "text-blue-200"
-                            : "text-neutral-400"
-                        }
+                        ${isSelected ? "text-blue-200" : "text-neutral-400"}
                       `}
                     >
                       / person
                     </span>
                   </div>
 
-                  {/* ------------------------------------------
-                      DESCRIPTION
-                      Only active option is visible
-                  ------------------------------------------ */}
-
+                  {/* DESCRIPTION: only the active option is visible */}
                   <div
                     className={`
                       grid transition-all duration-300 ease-out
@@ -190,48 +174,29 @@ const TourOptions = ({
                       <p
                         className={`
                           text-xs leading-5
-                          ${
-                            isSelected
-                              ? "text-blue-100"
-                              : "text-transparent"
-                          }
+                          ${isSelected ? "text-blue-100" : "text-transparent"}
                         `}
                       >
-                        {option.description ||
-                          option.note ||
-                          ""}
+                        {option.description || option.note || ""}
                       </p>
                     </div>
                   </div>
 
-                  {/* ------------------------------------------
-                      BOTTOM LABEL
-                  ------------------------------------------ */}
-
+                  {/* BOTTOM LABEL */}
                   <div
                     className={`
                       mt-4 border-t pt-3
                       transition-colors duration-300
-                      ${
-                        isSelected
-                          ? "border-white/15"
-                          : "border-black/5"
-                      }
+                      ${isSelected ? "border-white/15" : "border-black/5"}
                     `}
                   >
                     <span
                       className={`
                         text-[10px] font-bold uppercase tracking-[0.14em]
-                        ${
-                          isSelected
-                            ? "text-blue-200"
-                            : "text-neutral-400"
-                        }
+                        ${isSelected ? "text-blue-200" : "text-neutral-400"}
                       `}
                     >
-                      {isSelected
-                        ? "Selected"
-                        : "Select option"}
+                      {isSelected ? "Selected" : "Select option"}
                     </span>
                   </div>
                 </div>

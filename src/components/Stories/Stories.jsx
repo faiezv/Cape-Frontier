@@ -1,9 +1,11 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 
+import Hero from '../About/Hero.jsx'
 import TestimonialsSection from './TestimonialsSection'
 import reviews from '../../data/reviews.js'
+import tours from '../../data/tours.js'
 import ContactPlatforms from '../ContactPlatforms.jsx'
 
 // Import image resolver
@@ -11,11 +13,31 @@ import { resolveImage } from '../../utils/ImageLoader.js'
 
 // Import icons directly (assuming they are in src/assets/icons/)
 import quoteGreenIcon from '/public/icons/quote-green.png'
-import recentIcon from '/public/icons/recent.png'
-// Background pattern (if still used)
-import bgPattern from '/public/assets/content/clip-art/section1-bg.png'
 
 gsap.registerPlugin(ScrollTrigger)
+
+// ============================================================
+// 0. BACKDROP + TOUR LINK SETTINGS
+// ============================================================
+
+// How far down the quote card the backdrop starts (0 = top, 0.5 = halfway, 1 = bottom)
+const BACKDROP_START = 0.5
+
+// Where a tour page lives. The tour is matched by title in tours.js and the
+// link becomes `${TOUR_PATH_PREFIX}/${tour.slug || tour.id}`.
+// Change this prefix if your tour pages use a different route.
+const TOUR_PATH_PREFIX = '/tours'
+
+// Distance from `el` to `ancestor`, using offsetTop so GSAP transforms don't skew it
+const offsetWithin = (el, ancestor) => {
+  let y = 0
+  let node = el
+  while (node && node !== ancestor) {
+    y += node.offsetTop
+    node = node.offsetParent
+  }
+  return y
+}
 
 // ============================================================
 // 1. STORY MEDIA + REVIEW HELPERS
@@ -34,6 +56,7 @@ const fallbackTestimonial = {
   text:
     "The most incredible experience of my life. Cape Town's beauty from the ocean was breathtaking. The guides were professional and kind.",
   title: 'A memorable Cape Town experience',
+  tour: 'Cape Town tours',
   name: 'Sarah Johnson',
   country: 'USA',
   date: 'March 2024',
@@ -54,10 +77,15 @@ const getLatestReview = () => {
       fallbackTestimonial.text,
     title:
       latest.title ||
-      latest.tour ||
       latest.tourTitle ||
       latest.tourName ||
       fallbackTestimonial.title,
+    // The tour the review was written for (shown in the shortcut pill)
+    tour:
+      latest.tour ||
+      latest.tourTitle ||
+      latest.tourName ||
+      fallbackTestimonial.tour,
     name:
       latest.name ||
       latest.mainReviewerName ||
@@ -77,10 +105,67 @@ const getLatestReview = () => {
   }
 }
 
+// Finds the tour page for a tour title. Returns null if no match is found,
+// in which case the pill renders as a non-clickable label.
+const getTourHref = (tourTitle) => {
+  if (!Array.isArray(tours) || !tourTitle) return null
+
+  const match = tours.find(
+    (t) => (t.title || '').trim().toLowerCase() === String(tourTitle).trim().toLowerCase()
+  )
+  const slug = match?.slug || match?.id
+  return slug ? `${TOUR_PATH_PREFIX}/${slug}` : null
+}
+
 const clampRating = (rating) => Math.max(0, Math.min(5, Number(rating) || 0))
 
 // ============================================================
-// 2. MAIN COMPONENT
+// 2. BACKDROP ART (Table Mountain ridge + contour lines)
+// ============================================================
+
+const StoriesBackdrop = ({ top }) => (
+  <div
+    aria-hidden="true"
+    className="pointer-events-none absolute inset-x-0 bottom-0 z-0 flex flex-col"
+    style={{ top }}
+  >
+    {/* Ridge: Lion's Head, Table Mountain flat top, Devil's Peak */}
+    <svg
+      className="block h-[110px] w-full shrink-0 md:h-[170px]"
+      viewBox="0 0 1440 160"
+      preserveAspectRatio="none"
+    >
+      <path
+        d="M0 160 V122 C90 116 170 98 240 80 C290 66 330 72 370 90 C420 110 470 114 520 102 L598 50 L626 46 L1080 46 L1118 50 L1150 58 C1190 66 1220 42 1262 56 C1320 74 1385 100 1440 108 V160 Z"
+        fill="#D6E6F6"
+      />
+    </svg>
+
+    {/* Body: sky blue -> mint -> white, with faint contour lines */}
+    <div className="relative -mt-px flex-1 bg-gradient-to-b from-[#D6E6F6] via-[#E4F1F3] to-white">
+      <svg
+        className="absolute inset-0 h-full w-full"
+        viewBox="0 0 1440 900"
+        preserveAspectRatio="none"
+      >
+        {[0, 1, 2, 3, 4, 5, 6].map((i) => (
+          <path
+            key={i}
+            d={`M0 ${90 + i * 120} C 300 ${30 + i * 120}, 560 ${190 + i * 120}, 840 ${100 + i * 120} S 1260 ${40 + i * 120}, 1440 ${110 + i * 120}`}
+            fill="none"
+            stroke="#FFFFFF"
+            strokeOpacity={0.6 - i * 0.06}
+            strokeWidth="1.5"
+            vectorEffect="non-scaling-stroke"
+          />
+        ))}
+      </svg>
+    </div>
+  </div>
+)
+
+// ============================================================
+// 3. MAIN COMPONENT
 // ============================================================
 
 const Stories = () => {
@@ -93,12 +178,45 @@ const Stories = () => {
   const headingRef = useRef(null)
   const copyRef = useRef(null)
   const buttonsRef = useRef(null)
-  const recentBadgeRef = useRef(null)
+  const tourPillRef = useRef(null)
   const reviewMetaRef = useRef(null)
   const leaveReviewRef = useRef(null)
 
+  const [backdropTop, setBackdropTop] = useState(0)
+
   const testimonial = useMemo(() => getLatestReview(), [])
   const rating = clampRating(testimonial.rating)
+  const tourHref = useMemo(() => getTourHref(testimonial.tour), [testimonial.tour])
+
+  // ------------------------------------------------------------
+  // BACKDROP START POSITION
+  // Measures the quote card and starts the backdrop partway down it.
+  // ------------------------------------------------------------
+  useLayoutEffect(() => {
+    const root = sectionRef.current
+    const card = cardShellRef.current
+    if (!root || !card) return undefined
+
+    const measure = () => {
+      const top =
+        offsetWithin(card, root) + card.offsetHeight * BACKDROP_START
+      setBackdropTop(Math.round(top))
+    }
+
+    measure()
+
+    const observer = new ResizeObserver(measure)
+    observer.observe(card)
+    observer.observe(root)
+    window.addEventListener('resize', measure)
+    window.addEventListener('load', measure)
+
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('resize', measure)
+      window.removeEventListener('load', measure)
+    }
+  }, [])
 
   // ------------------------------------------------------------
   // HASH-ANCHOR SCROLL FIX (e.g. someone loads /#gallery)
@@ -188,8 +306,6 @@ const Stories = () => {
         rotate: 2,
       })
 
-   
-
       if (reducedMotion) {
         gsap.set(
           [
@@ -199,7 +315,7 @@ const Stories = () => {
             testimonialTextRef.current,
             copyRef.current,
             buttonsRef.current,
-            recentBadgeRef.current,
+            tourPillRef.current,
             reviewMetaRef.current,
           ],
           {
@@ -280,7 +396,7 @@ const Stories = () => {
         )
         .to(copyRef.current, { autoAlpha: 1, y: 0, duration: 0.42 }, 0.44)
         .to(buttonsRef.current, { autoAlpha: 1, y: 0, duration: 0.42 }, 0.5)
-        .to(recentBadgeRef.current, { autoAlpha: 1, y: 0, duration: 0.36 }, 0.56)
+        .to(tourPillRef.current, { autoAlpha: 1, y: 0, duration: 0.36 }, 0.56)
         .to(reviewMetaRef.current, { autoAlpha: 1, y: 0, duration: 0.36 }, 0.62)
 
       if (images.length > 1) {
@@ -349,26 +465,49 @@ const Stories = () => {
     return () => ctx.revert()
   }, [])
 
+  // Shared look for the tour shortcut pill (link or plain label)
+  const tourPillClass =
+    'group inline-flex max-w-full items-center gap-2 rounded-full border border-green-300/70 bg-green-200 px-4 py-2 font-bitter text-[10px] font-black uppercase tracking-[0.14em] text-green-950 shadow-[0_12px_26px_rgba(34,197,94,0.12)]'
+
+  const tourPillInner = (
+    <>
+      <span className="truncate">{testimonial.tour}</span>
+      {tourHref && (
+        <svg
+          className="h-3.5 w-3.5 shrink-0 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M7 17 17 7M8 7h9v9" />
+        </svg>
+      )}
+    </>
+  )
+
   return (
     <div
       ref={sectionRef}
-      className="relative w-full overflow-hidden bg-white text-black"
+      className="relative isolate w-full overflow-hidden bg-white text-black"
       id="stories"
     >
+      {/* Backdrop: starts partway down the quote card, sits behind both sections */}
+      <StoriesBackdrop top={backdropTop} />
+
       {/* ============================================================
           SECTION 1: REAL STORIES HERO
       ============================================================ */}
       <section className="relative z-30 w-full px-4 pt-8 sm:px-6 md:pt-12">
-        <div className="pointer-events-none absolute inset-0 overflow-hidden">
-          <div className="absolute left-[-12rem] top-20 h-96 w-96 rounded-full bg-green-200/45 blur-3xl" />
-          <div className="absolute right-[-10rem] top-44 h-[30rem] w-[30rem] rounded-full bg-blue-200/30 blur-3xl" />
-          <div className="absolute left-1/2 top-[34rem] h-80 w-80 -translate-x-1/2 rounded-full bg-yellow-100/35 blur-3xl" />
-        </div>
+        <Hero />
 
-        <div className="relative mx-auto max-w-5xl">
+        <div className="relative mx-auto max-w-6xl">
           <div
             ref={cardShellRef}
-            className="overflow-hidden rounded-[2rem] border border-black/5 bg-white/88 p-4 shadow-[0_22px_70px_rgba(0,0,0,0.10)] backdrop-blur-md sm:p-5 md:p-6 lg:p-8"
+            className="overflow-hidden rounded-[2rem] border border-black/5 p-4 shadow-[0_22px_70px_rgba(0,0,0,0.10)] backdrop-blur-md sm:p-5 md:p-6 lg:p-8"
           >
             {/* Top centered quote + latest testimonial */}
             <div className="mx-auto mb-7 max-w-4xl text-center md:my-24">
@@ -388,17 +527,26 @@ const Stories = () => {
               </p>
 
               <div className="mx-auto mt-5 flex w-full max-w-2xl flex-col items-center gap-3 sm:mt-6 sm:flex-row sm:justify-center">
-                <div
-                  ref={recentBadgeRef}
-                  className="inline-flex items-center gap-2 rounded-full border border-green-300/70 bg-green-200 px-4 py-2 font-bitter text-[10px] font-black uppercase tracking-[0.14em] text-green-950 shadow-[0_12px_26px_rgba(34,197,94,0.12)]"
-                >
-                  <img src={recentIcon} alt="" className="h-4 w-4" />
-                  <span>Recent testimonial</span>
-                </div>
+                {/* Tour shortcut: jumps to the tour page for this review */}
+                {tourHref ? (
+                  <a
+                    ref={tourPillRef}
+                    href={tourHref}
+                    aria-label={`View tour: ${testimonial.tour}`}
+                    className={`${tourPillClass} transition duration-300 hover:-translate-y-0.5 hover:border-green-400 hover:bg-green-300/80`}
+                  >
+                    {tourPillInner}
+                  </a>
+                ) : (
+                  <div ref={tourPillRef} className={tourPillClass}>
+                    {tourPillInner}
+                  </div>
+                )}
 
+                {/* Reviewer pill: white background */}
                 <div
                   ref={reviewMetaRef}
-                  className="flex w-full max-w-md flex-wrap items-center justify-center gap-2 rounded-full border border-black/6 bg-black/[0.025] px-4 py-2 sm:w-auto sm:justify-start"
+                  className="flex w-full max-w-md flex-wrap items-center justify-center gap-2 rounded-full border border-black/5 bg-white px-4 py-2 shadow-[0_8px_22px_rgba(0,0,0,0.06)] sm:w-auto sm:justify-start"
                 >
                   <div className="min-w-0 text-center sm:text-left">
                     <p className="truncate font-bitter text-sm font-semibold text-black/80">
@@ -427,29 +575,16 @@ const Stories = () => {
                 </div>
               </div>
             </div>
-
-           
           </div>
         </div>
       </section>
 
-
       {/* ============================================================
           SECTION 2: TESTIMONIALS + GALLERY
       ============================================================ */}
-      <section className="relative z-30 mx-auto w-full pt-8">
-        <img
-          src={bgPattern}
-          className="absolute inset-0 -z-10 h-full w-full object-cover opacity-100"
-          alt=""
-          aria-hidden="true"
-        />
-
-        {/* white backround offset */}
-        <div className="absolute top-0 z-0 h-1/5 md:h-1/8  w-full bg-white" />
-
+      <section className="relative z-30 mx-auto w-full ">
         <TestimonialsSection />
-        <ContactPlatforms className='w-5xl mx-auto ' />
+        {/* <ContactPlatforms className='w-5xl mx-auto ' /> */}
         {/* Commented out leave review block – if you uncomment, update image sources similarly */}
       </section>
     </div>

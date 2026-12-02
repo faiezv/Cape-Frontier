@@ -10,17 +10,15 @@ import { LOGO_WHITE_DELAY, FALLBACK_TRANSITION } from "../transitions/index.js";
 
 import { KidsActivitiesNavbar } from "../components/KidsActivitiesNavbar.jsx";
 import { useLoadingNavigate } from "./useLoadingNavigate.jsx";
-import { resolveImage } from "../utils/ImageLoader.js";
 
 gsap.registerPlugin(ScrollTrigger);
 
-// Updated to include a specific target path for Tours
 const navItems = [
   { label: "Home", target: "Home", icon: "home" },
   { label: "About", target: "About", icon: "about" },
   { label: "Stories", target: "Stories", icon: "stories" },
   { label: "Gallery", target: "/gallery", icon: "gallery" },
-  { label: "Tours", target: "/tours", icon: "tours" }, // Routes to /tours page
+  { label: "Tours", target: "/tours", icon: "tours" },
   { label: "FAQ", target: "/policies", icon: "faq" },
 ];
 
@@ -36,7 +34,8 @@ const policyLinks = [
 
 const LOGO_WHITE_MAX_SCROLL = 40; // px: past this the logo goes back to its normal colour
 const LOGO_WHITE_MAX_DELAY = 0.15; // s: longest wait before the logo turns white
-const LOGO_FADE_MS = 120; // logo colour transition (was 200ms)
+const LOGO_FADE_MS = 120; // logo colour transition
+const FOOTER_LOGO_TRIGGER = 40; // px: footer top this close to the viewport top => white logo
 
 const sectionIdMap = {
   About: "about",
@@ -46,137 +45,14 @@ const sectionIdMap = {
   Contact: "contact",
 };
 
+// Only FAQ has a desktop mega menu.
 const megaMenus = {
-  Home: {
-    eyebrow: "Start here",
-    title: "Cape Frontier Travel & Tours",
-    desc: "Jump back to the main landing area, then explore stories, tours, and contact options from one place.",
-    layout: "links",
-    links: [
-      {
-        title: "Back to top",
-        desc: "Return to the hero section.",
-        target: "Home",
-      },
-      {
-        title: "Popular tours",
-        desc: "Move straight into featured routes.",
-        target: "/tours",
-      },
-      {
-        title: "Ask a question",
-        desc: "Open the contact section for help.",
-        target: "Contact",
-      },
-    ],
-  },
-
-  About: {
-    eyebrow: "About Cape Frontier",
-    title: "What makes the journey feel premium",
-    desc: "A quick guide to the sections that explain the travel experience, local support, pickup flow, and booking process.",
-    logo: "/assets/brand/logo-cf.webp",
-    layout: "links",
-    links: [
-      {
-        title: "Why Cape Frontier",
-        desc: "Local insight, curated routes, and flexible planning.",
-        target: "About",
-      },
-      {
-        title: "Guided experience",
-        desc: "Tours built around comfort, pacing, and storytelling.",
-        target: "About",
-      },
-      {
-        title: "Pickup support",
-        desc: "Customers can request pickup from their accommodation.",
-        target: "/tours",
-      },
-      {
-        title: "Booking flow",
-        desc: "Choose a tour, request the trip, and complete checkout.",
-        target: "/tours",
-      },
-    ],
-  },
-
-  Stories: {
-    eyebrow: "Traveller stories",
-    title: "Reviews, moments, and route highlights",
-    desc: "See what guests enjoyed, from scenic stops and wine farms to guided adventure experiences.",
-    layout: "links",
-    links: [
-      {
-        title: "Guest reviews",
-        desc: "Read verified traveller-style feedback.",
-        target: "Stories",
-      },
-      {
-        title: "Cape moments",
-        desc: "Scenic route highlights and memorable stops.",
-        target: "Stories",
-      },
-      {
-        title: "Adventure notes",
-        desc: "See how the day feels from start to finish.",
-        target: "/tours",
-      },
-      {
-        title: "Travel confidence",
-        desc: "Helpful guidance before booking.",
-        target: "Contact",
-      },
-    ],
-  },
-
-  Tours: {
-    eyebrow: "Browse tours",
-    title: "Choose your Cape Town experience",
-    desc: "Explore routes by category. Each card opens the tours section where users can preview details and request a trip.",
-    layout: "cards",
-    ctaTarget: "/tours", // Ensures the "Open Tours" button at the bottom works
-    cards: [
-      {
-        title: "Adrenaline",
-        desc: "Shark cage diving, paragliding, snorkelling, and guided thrill experiences.",
-        image: resolveImage(
-          "/src/assets/images/tours/adrenaline/shark-cage-diving/1.webp",
-        ),
-        target: "/tours",
-      },
-      {
-        title: "Hiking",
-        desc: "Lion’s Head and Table Mountain routes with scenic viewpoints.",
-        image: resolveImage(
-          "/src/assets/images/tours/hiking/lions-head/1.webp",
-        ),
-        target: "/tours",
-      },
-      {
-        title: "Historical",
-        desc: "Robben Island and cultural routes with meaningful local context.",
-        image: resolveImage("/src/assets/images/tours/historical/langa/2.webp"),
-        target: "/tours",
-      },
-      {
-        title: "Packages",
-        desc: "Cape Peninsula and Stellenbosch wine farm full-day experiences.",
-        image: resolveImage(
-          "/src/assets/images/tours/packages/3-day-garden-route/960px-Harbour_-_Knysna,_South_Af.webp",
-        ),
-        target: "/tours",
-      },
-    ],
-  },
-
   FAQ: {
     eyebrow: "Cape Frontier policies",
     title: "Before you book",
     desc: "Quick policy links for booking, pickup, payments, cancellations, private tours, and vehicle arrangements. Final details are confirmed manually by Cape Frontier.",
     ctaLabel: "Policies",
     ctaTarget: "/policies",
-    layout: "links",
     links: [
       {
         title: "Booking policy",
@@ -286,7 +162,7 @@ const SidebarIcon = ({ name }) => {
 // --------------------------------------------------
 
 const COLLAPSE_MS = 500;
-const COLLAPSE_DELAY_MS = 150; // slight delay so it follows the page swap
+const COLLAPSE_DELAY_MS = 150;
 const COLLAPSE_EASE = "cubic-bezier(0.65, 0, 0.35, 1)";
 
 const Collapse = ({
@@ -296,8 +172,6 @@ const Collapse = ({
   pad = "none",
   children,
 }) => {
-  // "settled" = fully open and idle. Overflow is only clipped while moving,
-  // so shadows and hover lifts aren't cut off once the group is open.
   const [settled, setSettled] = useState(open);
 
   useEffect(() => {
@@ -358,22 +232,40 @@ const Navbar = ({ displayedPath }) => {
     LOGO_WHITE_DELAY[FALLBACK_TRANSITION];
 
   const [pastTop, setPastTop] = useState(false);
+  // True once the full-screen footer has scrolled up under the navbar.
+  const [overFooter, setOverFooter] = useState(false);
 
   useEffect(() => {
-    const update = () => setPastTop(window.scrollY > LOGO_WHITE_MAX_SCROLL);
+    const update = () => {
+      setPastTop(window.scrollY > LOGO_WHITE_MAX_SCROLL);
+
+      const footer = document.getElementById("site-footer");
+      setOverFooter(
+        footer
+          ? footer.getBoundingClientRect().top <= FOOTER_LOGO_TRIGGER
+          : false,
+      );
+    };
     update();
     window.addEventListener("scroll", update, { passive: true });
-    return () => window.removeEventListener("scroll", update);
+    window.addEventListener("resize", update);
+    return () => {
+      window.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+    };
   }, [location.pathname]);
 
-  const whiteLogo = onToursNow && !pastTop;
-  const logoDelay = whiteLogo
-    ? Math.min(logoWhiteDelay, LOGO_WHITE_MAX_DELAY)
-    : 0;
+  const whiteLogo = (onToursNow && !pastTop) || overFooter;
+  // The delayed recolour only applies to the /tours transition; over the
+  // footer the logo flips immediately.
+  const logoDelay =
+    onToursNow && !pastTop && !overFooter
+      ? Math.min(logoWhiteDelay, LOGO_WHITE_MAX_DELAY)
+      : 0;
 
   // On /tours and /gallery the navbar turns white once scrolled, so the
-  // hamburger switches to dark bars there to stay visible.
-  const darkBurger = onToursNow && pastTop;
+  // hamburger switches to dark bars there to stay visible (not over the footer).
+  const darkBurger = onToursNow && pastTop && !overFooter;
 
   const isCheckout = shownPath === "/checkout";
   const isBooking = shownPath === "/booking";
@@ -446,15 +338,20 @@ const Navbar = ({ displayedPath }) => {
   };
 
   // --------------------------------------------------
-  // DESKTOP MEGA MENU
+  // DESKTOP MEGA MENU (FAQ only)
   // --------------------------------------------------
 
-  const openMega = (label, index) => {
+  const hoverNavItem = (label, index) => {
     if (window.innerWidth < 768) return;
 
     window.clearTimeout(megaCloseTimerRef.current);
-
     setHoverIndex(index);
+
+    if (!megaMenus[label]) {
+      setActiveMega(null);
+      return;
+    }
+
     setActiveMega(label);
 
     if (navbarRef.current) {
@@ -518,7 +415,6 @@ const Navbar = ({ displayedPath }) => {
     setActiveMega(null);
     setHoverIndex(null);
 
-    // Check for explicit path routes (like /tours)
     if (typeof label === "string" && label.startsWith("/")) {
       setPendingSection(null);
       navigate(label);
@@ -567,7 +463,6 @@ const Navbar = ({ displayedPath }) => {
     });
   };
 
-  // Highlights the current page in the sidebar.
   const isItemActive = (target) => {
     if (target === "Home") return shownPath === "/";
     if (target.startsWith("/")) {
@@ -895,13 +790,7 @@ const Navbar = ({ displayedPath }) => {
         }`}
       >
         <div className="mx-auto flex w-full max-w-[100dvw] min-w-0 items-center gap-3 px-3 py-2 sm:px-4 md:px-6 lg:px-8">
-          {/* =====================================================
-              MAIN LOGO
-              Follows the real route immediately. Leaving /tours it
-              recolours before the curtain; entering /tours it waits
-              until the new page is being revealed.
-          ===================================================== */}
-
+          {/* MAIN LOGO: white on the /tours hero and over the footer */}
           <a
             href="/"
             aria-label="Cape Frontier Travel & Tours"
@@ -926,11 +815,6 @@ const Navbar = ({ displayedPath }) => {
             />
           </a>
 
-          {/* =====================================================
-              RIGHT SIDE: every group collapses on /tours except kids
-              and the mobile hamburger
-          ===================================================== */}
-
           <div className="ml-auto flex min-w-0 items-center">
             {/* AFFILIATION */}
             <Collapse open={!isTours} display="hidden md:grid" pad="right">
@@ -949,13 +833,11 @@ const Navbar = ({ displayedPath }) => {
                   aria-label="Cape Town Tourism"
                   className="relative flex items-center gap-2 overflow-hidden rounded-full border border-white/10 bg-white/[0.055] px-2.5 py-1 shadow-[0_8px_30px_rgba(0,0,0,0.12)] backdrop-blur-xl transition-colors duration-300 hover:border-white/25 hover:bg-white/[0.10]"
                 >
-                  {/* Animated light sweep */}
                   <span
                     ref={affiliationGlowRef}
                     className="pointer-events-none absolute -inset-y-4 left-0 w-8 -skew-x-12 bg-white/30 opacity-0 blur-md"
                   />
 
-                  {/* In affiliation with */}
                   <span
                     ref={affiliationTextRef}
                     className="text-md relative z-10 block shrink-0 overflow-hidden whitespace-nowrap font-frank font-bold text-blue-600"
@@ -964,7 +846,6 @@ const Navbar = ({ displayedPath }) => {
                     Affiliation {'"Love Cape Town"'}
                   </span>
 
-                  {/* Handshake */}
                   <span
                     ref={affiliationHandshakeRef}
                     className="relative z-10 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/[0.08]"
@@ -977,7 +858,6 @@ const Navbar = ({ displayedPath }) => {
                     />
                   </span>
 
-                  {/* Love Cape Town */}
                   <img
                     ref={affiliationLogoRef}
                     src="/assets/brand/logo-love-ct-blue.webp"
@@ -999,8 +879,12 @@ const Navbar = ({ displayedPath }) => {
                     key={item.label}
                     type="button"
                     onClick={(event) => handleNavClick(item.target, event)}
-                    onMouseEnter={() => openMega(item.label, index)}
-                    onMouseLeave={scheduleCloseMega}
+                    onMouseEnter={() => hoverNavItem(item.label, index)}
+                    onMouseLeave={
+                      megaMenus[item.label]
+                        ? scheduleCloseMega
+                        : () => setHoverIndex(null)
+                    }
                     className="rounded-full px-2.5 py-2 text-sm font-bold text-white transition-all duration-300 hover:bg-white/20 hover:text-white lg:px-4"
                   >
                     <span className="relative inline-flex items-center">
@@ -1019,9 +903,7 @@ const Navbar = ({ displayedPath }) => {
               </nav>
             </Collapse>
 
-            {/* KIDS ACTIVITIES
-                Open on /tours at every size. Off /tours it is open on
-                desktop and collapsed on mobile (as before). */}
+            {/* KIDS ACTIVITIES */}
             <Collapse open={isTours} alwaysOpenOnMd>
               <div className="shrink-0">
                 <KidsActivitiesNavbar />
@@ -1054,9 +936,7 @@ const Navbar = ({ displayedPath }) => {
               </button>
             </Collapse>
 
-            {/* MOBILE MENU BUTTON
-                Always visible on mobile, including /tours where it sits
-                to the right of Kids Activities. */}
+            {/* MOBILE MENU BUTTON */}
             <Collapse open display="grid sm:hidden" pad="left">
               <button
                 type="button"
@@ -1091,7 +971,7 @@ const Navbar = ({ displayedPath }) => {
       </header>
 
       {/* =========================================================
-          DESKTOP BACKDROP
+          DESKTOP BACKDROP (FAQ mega menu only)
       ========================================================= */}
 
       {!isTours &&
@@ -1103,7 +983,7 @@ const Navbar = ({ displayedPath }) => {
         )}
 
       {/* =========================================================
-          DESKTOP MEGA PANEL
+          DESKTOP MEGA PANEL (FAQ only)
       ========================================================= */}
 
       {!isTours &&
@@ -1119,16 +999,7 @@ const Navbar = ({ displayedPath }) => {
             <div className="mx-auto w-full max-w-7xl px-4 py-5 sm:px-6 lg:px-8">
               <div className="grid gap-5 lg:grid-cols-[0.68fr_1.32fr]">
                 {/* Intro */}
-
                 <div className="rounded-[1.5rem] border border-black/5 bg-neutral-50 p-5">
-                  {activeMegaData.logo && (
-                    <img
-                      src={activeMegaData.logo}
-                      alt="Cape Frontier logo"
-                      className="mb-4 h-20 w-auto object-contain"
-                    />
-                  )}
-
                   <p className="font-bitter text-[10px] font-black uppercase tracking-[0.24em] text-blue-400">
                     {activeMegaData.eyebrow}
                   </p>
@@ -1156,62 +1027,29 @@ const Navbar = ({ displayedPath }) => {
                   </button>
                 </div>
 
-                {/* Mega Content */}
+                {/* Policy links */}
+                <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                  {activeMegaData.links.map((link) => (
+                    <button
+                      key={link.title}
+                      type="button"
+                      onClick={(event) => handleNavClick(link.target, event)}
+                      className="group rounded-[1.35rem] border border-black/5 bg-neutral-50 p-4 text-left shadow-[0_10px_26px_rgba(0,0,0,0.04)] transition hover:-translate-y-1 hover:bg-white hover:shadow-[0_16px_34px_rgba(0,0,0,0.08)]"
+                    >
+                      <p className="font-bitter text-sm font-bold text-neutral-950">
+                        {link.title}
+                      </p>
 
-                {activeMegaData.layout === "cards" ? (
-                  <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                    {activeMegaData.cards.map((card) => (
-                      <button
-                        key={card.title}
-                        type="button"
-                        onClick={(event) => handleNavClick(card.target, event)}
-                        className="group overflow-hidden rounded-[1.35rem] border border-black/5 bg-neutral-50 text-left shadow-[0_10px_26px_rgba(0,0,0,0.04)] transition hover:-translate-y-1 hover:bg-white hover:shadow-[0_16px_34px_rgba(0,0,0,0.08)]"
-                      >
-                        <div className="relative h-32 overflow-hidden">
-                          <img
-                            src={card.image}
-                            alt={card.title}
-                            className="h-full w-full object-cover transition duration-500 group-hover:scale-110"
-                            loading="lazy"
-                          />
+                      <p className="mt-2 font-bitter text-xs leading-5 text-neutral-600">
+                        {link.desc}
+                      </p>
 
-                          <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-transparent" />
-
-                          <p className="absolute bottom-3 left-3 rounded-full bg-white/90 px-3 py-1 font-bitter text-xs font-bold text-black shadow-sm">
-                            {card.title}
-                          </p>
-                        </div>
-
-                        <p className="p-3 font-bitter text-xs leading-5 text-neutral-600">
-                          {card.desc}
-                        </p>
-                      </button>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                    {activeMegaData.links.map((link) => (
-                      <button
-                        key={link.title}
-                        type="button"
-                        onClick={(event) => handleNavClick(link.target, event)}
-                        className="group rounded-[1.35rem] border border-black/5 bg-neutral-50 p-4 text-left shadow-[0_10px_26px_rgba(0,0,0,0.04)] transition hover:-translate-y-1 hover:bg-white hover:shadow-[0_16px_34px_rgba(0,0,0,0.08)]"
-                      >
-                        <p className="font-bitter text-sm font-bold text-neutral-950">
-                          {link.title}
-                        </p>
-
-                        <p className="mt-2 font-bitter text-xs leading-5 text-neutral-600">
-                          {link.desc}
-                        </p>
-
-                        <span className="mt-3 inline-flex rounded-full bg-green-200 px-3 py-1 font-bitter text-[10px] font-bold uppercase tracking-[0.14em] text-green-950 transition group-hover:bg-neutral-950 group-hover:text-white">
-                          View
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                )}
+                      <span className="mt-3 inline-flex rounded-full bg-green-200 px-3 py-1 font-bitter text-[10px] font-bold uppercase tracking-[0.14em] text-green-950 transition group-hover:bg-neutral-950 group-hover:text-white">
+                        View
+                      </span>
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
           </div>,
@@ -1219,8 +1057,7 @@ const Navbar = ({ displayedPath }) => {
         )}
 
       {/* =========================================================
-          MOBILE SIDEBAR (Claude-style slide-in drawer)
-          Available on every page, including /tours.
+          MOBILE SIDEBAR
       ========================================================= */}
 
       {menuOpen &&
@@ -1232,19 +1069,16 @@ const Navbar = ({ displayedPath }) => {
             aria-modal="true"
             aria-label="Site menu"
           >
-            {/* Backdrop */}
             <div
               ref={mobileBackdropRef}
               onClick={closeMenu}
               className="absolute inset-0 bg-black/40"
             />
 
-            {/* Drawer */}
             <aside
               ref={mobilePanelRef}
               className="absolute inset-y-0 left-0 flex w-[86%] max-w-[21rem] flex-col border-r border-black/[0.06] bg-[#F5F4ED] pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] text-neutral-900 shadow-[8px_0_40px_rgba(0,0,0,0.18)]"
             >
-              {/* Header: logo + close */}
               <div className="flex items-center justify-between gap-2 px-4 pb-2 pt-3">
                 <button
                   type="button"
@@ -1273,7 +1107,6 @@ const Navbar = ({ displayedPath }) => {
                 </button>
               </div>
 
-              {/* Primary action */}
               <div className="px-3 pb-2 pt-1">
                 <button
                   type="button"
@@ -1285,12 +1118,10 @@ const Navbar = ({ displayedPath }) => {
                 </button>
               </div>
 
-              {/* Scrollable body */}
               <div
                 className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-3"
                 style={{ WebkitOverflowScrolling: "touch" }}
               >
-                {/* Navigation */}
                 <nav className="grid gap-0.5 pt-1" aria-label="Mobile navigation">
                   {navItems.map((item) => {
                     const active = isItemActive(item.target);
@@ -1318,7 +1149,6 @@ const Navbar = ({ displayedPath }) => {
                   })}
                 </nav>
 
-                {/* Policies */}
                 <p className="mb-1 mt-5 px-3 font-bitter text-xs font-medium text-neutral-500">
                   Policies
                 </p>
@@ -1345,7 +1175,6 @@ const Navbar = ({ displayedPath }) => {
                 </div>
               </div>
 
-              {/* Footer: contact + affiliation */}
               <div className="border-t border-black/[0.08] px-3 pb-3 pt-3">
                 <button
                   type="button"
@@ -1378,10 +1207,6 @@ const Navbar = ({ displayedPath }) => {
           </div>,
           document.body,
         )}
-
-      {/* =========================================================
-          GLOBAL NAVBAR STYLES
-      ========================================================= */}
 
       <style>{`
         html,

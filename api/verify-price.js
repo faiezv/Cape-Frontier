@@ -1,8 +1,18 @@
 // api/verify-price.js
-import { computePricing } from "../src/utils/pricingEngine.js";
-import allTours from "../src/data/tours.js";
-import { KIDS_ACTIVITIES } from "../src/data/kidsActivities.js";
-import { signPricePayload, TOKEN_TTL_MS } from "./_lib/verifyPriceToken.js";
+//
+// Dependencies are imported inside the handler so a failing import is caught
+// and returned as JSON, naming the file that failed.
+
+const PRIVATE_TOUR_EXTRA_KEY = "Private tour";
+
+const load = async (label, fn) => {
+  try {
+    return await fn();
+  } catch (err) {
+    err.message = `Could not load ${label}: ${err?.message || err}`;
+    throw err;
+  }
+};
 
 export default async function handler(req, res) {
   if (req.method !== "POST") {
@@ -10,21 +20,53 @@ export default async function handler(req, res) {
   }
 
   try {
+    const body = req.body || {};
+
+    // Private tour = price on request. Never price it, never sign a token.
+    const rawExtras =
+      body.selectedExtras && typeof body.selectedExtras === "object"
+        ? body.selectedExtras
+        : {};
+    const privateRequested =
+      Boolean(rawExtras[PRIVATE_TOUR_EXTRA_KEY]) || Boolean(body.isPrivateRequest);
+
+    if (privateRequested) {
+      return res.status(200).json({
+        isCustomQuote: true,
+        privateRequested: true,
+        finalTotal: 0,
+      });
+    }
+
+    // Strip the flag so the engine never sees an unknown key.
+    const { [PRIVATE_TOUR_EXTRA_KEY]: _ignored, ...selectedExtras } = rawExtras;
+
+    const { computePricing } = await load("pricingEngine.js", () =>
+      import("../src/utils/pricingEngine.js"),
+    );
+    const allTours = (
+      await load("tours.js", () => import("../src/data/tours.js"))
+    ).default;
+    const { KIDS_ACTIVITIES } = await load("kidsActivities.js", () =>
+      import("../src/data/kidsActivities.js"),
+    );
+    const { signPricePayload, TOKEN_TTL_MS } = await load(
+      "verifyPriceToken.js",
+      () => import("./_lib/verifyPriceToken.js"),
+    );
+
     const {
       tourId,
       adultCount,
       childAges,
       currency = "ZAR",
       selectedOption,
-      selectedExtras,
       isPrivate,
       isCustom,
       selectedKidsActivity,
-    } = req.body || {};
+    } = body;
 
-    const tour = allTours.find(
-      (t) => t.id === tourId || t.slug === tourId,
-    );
+    const tour = allTours.find((t) => t.id === tourId || t.slug === tourId);
     if (!tour) {
       return res.status(404).json({ error: "Tour not found" });
     }
@@ -33,14 +75,14 @@ export default async function handler(req, res) {
     const safeChildAges = Array.isArray(childAges) ? childAges : [];
     const safeCurrency = String(currency || "ZAR").toUpperCase();
 
-    // Recompute from scratch — client-supplied prices are ignored.
+    // Recompute from scratch: client-supplied prices are ignored.
     const pricing = computePricing({
       tour,
       childAges: safeChildAges,
       adultCount: safeAdultCount,
       currency: safeCurrency,
       selectedOption: selectedOption || null,
-      selectedExtras: selectedExtras || {},
+      selectedExtras,
       formData: {
         isPrivate: Boolean(isPrivate),
         isCustom: Boolean(isCustom),
@@ -65,7 +107,7 @@ export default async function handler(req, res) {
       childAges: safeChildAges,
       currency: safeCurrency,
       selectedOption: selectedOption || null,
-      selectedExtras: selectedExtras || {},
+      selectedExtras,
       isPrivate: Boolean(isPrivate),
       isCustom: Boolean(isCustom),
       selectedKidsActivity: selectedKidsActivity || null,

@@ -31,7 +31,7 @@ const reviews = [
   },
   {
     id: 3,
-    img: "/src/assets/images/tours/scenic/table-mountain/1.webp",
+    img: "/src/assets/images/tours/hiking/platteklip/1.webp",
     tourSlug: "table-mountain-hike",
     title: "Breathtaking views, well worth the climb",
     desc: "A challenging but rewarding hike. Our guide kept the pace comfortable and the views from the top were absolutely spectacular.",

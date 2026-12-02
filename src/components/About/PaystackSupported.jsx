@@ -84,58 +84,60 @@ const PAYMENT_METHODS = [
 
 function PaystackSupported() {
   return (
-    <div className="relative z-20 w-full ">
-      <div
-        className="
-          paystack-sponsored-pill
-          mx-auto flex max-w-5xl flex-col items-start gap-3
-          rounded-3xl border border-black/8
-          bg-white/90 px-4 py-3
-          font-mont text-black
-          shadow-[0_16px_40px_rgba(15,23,42,0.08)]
-          backdrop-blur-md
-          sm:flex-row sm:items-center sm:justify-between sm:gap-6
-          sm:rounded-full sm:px-6 sm:py-3
-        "
-      >
-        <div className="flex min-w-0 items-center gap-3">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-green-200 text-green-950 ring-1 ring-green-300/70">
-            <svg
-              className="h-4 w-4"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <rect x="3" y="11" width="18" height="10" rx="2" />
-              <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-            </svg>
-          </span>
-
-          <div className="min-w-0">
-            <p className="truncate font-bitter text-[10px] font-black uppercase tracking-[0.18em] text-black/45 sm:text-[11px]">
-              Secure checkout
-            </p>
-            <p className="truncate font-frank text-sm font-bold leading-tight text-black/75 sm:text-base">
-              Online payments powered by{" "}
-              <span className="text-blue-700">Paystack</span>
-            </p>
-          </div>
-        </div>
-
-        <ul
-          aria-label="Accepted payment methods"
-          className="flex shrink-0 flex-wrap items-center gap-1.5 sm:gap-2"
+    // Outer wrapper mirrors the reviews section: px-4 + max-w-6xl,
+    // so the pill lines up edge-to-edge with the review cards.
+    <div className="relative z-40 w-full px-4">
+      <div className="mx-auto max-w-6xl">
+        <div
+          className="
+            paystack-sponsored-pill
+            flex w-full flex-col items-start gap-3
+            rounded-2xl bg-white/90 px-4 py-3
+            text-black
+            shadow-[0_16px_40px_rgba(15,23,42,0.08)]
+            sm:flex-row sm:items-center sm:justify-between sm:gap-6
+            sm:rounded-full sm:px-6 sm:py-3
+          "
         >
-          {PAYMENT_METHODS.map(({ label, node }) => (
-            <li key={label} aria-label={label} className={badgeBase}>
-              {node}
-            </li>
-          ))}
-        </ul>
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="paystack-lock-ring flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2">
+              <svg
+                className="paystack-lock-icon h-4 w-4"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <rect x="3" y="11" width="18" height="10" rx="2" />
+                <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+              </svg>
+            </span>
+
+            <div className="min-w-0 leading-tight">
+              <p className="font-bitter text-[10px] font-black uppercase tracking-[0.18em] text-black/45 sm:text-[11px]">
+                Secure checkout
+              </p>
+              <p className="font-bitter text-sm font-bold text-black/75 sm:text-base">
+                Online payments powered by{" "}
+                <span className="text-blue-700/80">Paystack</span>
+              </p>
+            </div>
+          </div>
+
+          <ul
+            aria-label="Accepted payment methods"
+            className="flex shrink-0 flex-wrap items-center gap-1.5 sm:gap-2"
+          >
+            {PAYMENT_METHODS.map(({ label, node }) => (
+              <li key={label} aria-label={label} className={badgeBase}>
+                {node}
+              </li>
+            ))}
+          </ul>
+        </div>
       </div>
 
       <style>{`
@@ -143,11 +145,30 @@ function PaystackSupported() {
           from { opacity: 0; transform: translateY(8px) scale(0.985); }
           to   { opacity: 1; transform: translateY(0) scale(1); }
         }
+        @keyframes paystackLockRing {
+          0%, 100% { border-color: #22c55e; }
+          50%      { border-color: #000; }
+        }
+        @keyframes paystackLockIcon {
+          0%, 100% { color: #22c55e; }
+          50%      { color: #000; }
+        }
         .paystack-sponsored-pill {
           animation: paystackSponsoredPillReveal 0.45s ease-out both;
         }
+        .paystack-lock-ring {
+          border-color: #22c55e;
+          animation: paystackLockRing 3.6s ease-in-out infinite;
+        }
+        .paystack-lock-icon {
+          color: #22c55e;
+          animation: paystackLockIcon 3.6s ease-in-out infinite;
+        }
         @media (prefers-reduced-motion: reduce) {
-          .paystack-sponsored-pill { animation: none; }
+          .paystack-sponsored-pill,
+          .paystack-lock-ring,
+          .paystack-lock-icon { animation: none; }
+          .paystack-lock-icon { color: #000; }
         }
       `}</style>
     </div>

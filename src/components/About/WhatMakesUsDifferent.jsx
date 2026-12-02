@@ -7,6 +7,7 @@ import React, {
 } from "react";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { Link } from "react-router-dom";
 
 // Default import — matches data/vehicles.js
 import vehicles from "../../data/vehicles.js";
@@ -22,33 +23,37 @@ import {
 
 gsap.registerPlugin(ScrollTrigger);
 
-// ----- Data (icons are public URLs) -----
+// ----- Data -----
+// Pills are internal links (good for SEO + navigation). Point each `to` at the
+// most specific tours URL you have, e.g. "/tours?category=hiking".
 const chips = [
-  { title: "Save more as a group!", isNew: false },
-  { title: "Hiking Trails", isNew: true },
-  { title: "Historical Locations", isNew: true },
+  { title: "Save more as a group!", isNew: false, to: "/tours" },
+  { title: "Hiking Trails", isNew: true, to: "/tours" },
+  { title: "Historical Locations", isNew: true, to: "/tours" },
 ];
 
-const differenceCards = [
+// Four concrete, verifiable points (no generic adjectives).
+const differencePoints = [
   {
-    icon: "/icons/5stars.png",
-    title: "Top Tier Service",
-    desc: "Premium planning, clear communication, and a guided experience that feels organised before you even leave your accommodation.",
+    title: "Private tours on request",
+    desc: "Want a tour just for your group? Ask us. Private tours are available on request at a fixed price.",
   },
   {
-    icon: "/icons/group.png",
-    title: "Local Expertise",
-    desc: "Cape Town routes are shaped around timing, viewpoints, pickup flow, and the local details that make each stop feel meaningful.",
+    title: "Pickup from your accommodation",
+    desc: "Convenient pickup keeps every day simple, so you start each tour without the logistics.",
   },
   {
-    icon: "/icons/global.png",
-    title: "High Availability",
-    desc: "On-demand vehicle planning gives Cape Frontier more flexibility to support bookings without relying on one fixed vehicle setup.",
+    title: "Group savings",
+    desc: "Save more when you travel as a group, with pricing that rewards bigger bookings.",
+  },
+  {
+    title: "Secure online booking",
+    desc: "Book your group, pay securely online and receive manual confirmation from our team.",
   },
 ];
 
 // ============================================================
-// 2. FLEET (computed once at module load)
+// FLEET (computed once at module load)
 // ============================================================
 
 const fallbackFleetImages = [1, 2, 3, 4, 5].map(
@@ -126,7 +131,7 @@ const FleetModal = ({ vehicle, onClose }) => {
       role="dialog"
       aria-modal="true"
       aria-label={vehicle.title}
-      className="gf-fade fixed inset-0 z-[99999] flex items-center justify-center bg-black/80 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-[max(0.75rem,env(safe-area-inset-top))] sm:p-4"
+      className="gf-fade fixed mb-8 inset-0 z-[99999] flex items-center justify-center bg-black/80 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-[max(0.75rem,env(safe-area-inset-top))] sm:p-4"
       onClick={onClose}
     >
       {/* The card itself does not scroll, so the close button always stays put;
@@ -197,8 +202,10 @@ const WhatMakesUsDifferent = () => {
   const closeFleet = useCallback(() => setFleetVehicle(null), []);
 
   // ----- GSAP ANIMATIONS -----
+  // Opacity (not autoAlpha) is used on purpose: autoAlpha also sets
+  // visibility:hidden, which can make crawlers discount the links and copy.
   useLayoutEffect(() => {
-    if (!pageRef.current) return;
+    if (!pageRef.current) return undefined;
 
     const lenis = window.lenis;
     const syncLenis = () => ScrollTrigger.update();
@@ -212,11 +219,6 @@ const WhatMakesUsDifferent = () => {
       const pills = gsap.utils.toArray(".wmud-pill");
       const newBubbles = gsap.utils.toArray(".new-tour-bubble");
       const diffCards = gsap.utils.toArray(".diff-card");
-      const trustCardEls = gsap.utils.toArray(".trust-card");
-      const trustIcons = gsap.utils.toArray(".trust-icon-wrap");
-      const trustCopyItems = gsap.utils.toArray(".trust-copy > *");
-      const parallaxImgs = gsap.utils.toArray(".parallax-img");
-      const promoPieces = gsap.utils.toArray(".promo-piece");
       const isTouch =
         window.matchMedia("(pointer: coarse)").matches ||
         window.innerWidth < 768;
@@ -231,10 +233,6 @@ const WhatMakesUsDifferent = () => {
             ...pills,
             ...newBubbles,
             ...diffCards,
-            ...trustCardEls,
-            ...trustIcons,
-            ...trustCopyItems,
-            ...promoPieces,
             ".wmud-subcopy",
           ],
           {
@@ -243,25 +241,25 @@ const WhatMakesUsDifferent = () => {
             x: 0,
             scale: 1,
             rotate: 0,
-            autoAlpha: 1,
+            opacity: 1,
           }
         );
         return;
       }
 
       gsap.set(words, { yPercent: 115 });
-      gsap.set(".wmud-subcopy", { y: 24, autoAlpha: 0 });
+      gsap.set(".wmud-subcopy", { y: 24, opacity: 0 });
       gsap.set(pills, {
         y: 22,
         scale: 0.86,
         rotate: -2,
-        autoAlpha: 0,
+        opacity: 0,
         transformOrigin: "center center",
       });
       gsap.set(newBubbles, {
         scale: 0,
         rotate: 12,
-        autoAlpha: 0,
+        opacity: 0,
         transformOrigin: "center center",
       });
 
@@ -277,14 +275,14 @@ const WhatMakesUsDifferent = () => {
 
       introTl
         .to(words, { yPercent: 0, stagger: 0.045, ease: "none" })
-        .to(".wmud-subcopy", { y: 0, autoAlpha: 1, ease: "none" }, ">-0.05")
+        .to(".wmud-subcopy", { y: 0, opacity: 1, ease: "none" }, ">-0.05")
         .to(
           pills,
           {
             y: 0,
             scale: 1,
             rotate: 0,
-            autoAlpha: 1,
+            opacity: 1,
             stagger: 0.08,
             ease: "none",
           },
@@ -292,7 +290,7 @@ const WhatMakesUsDifferent = () => {
         )
         .to(
           newBubbles,
-          { scale: 1, rotate: 0, autoAlpha: 1, stagger: 0.08, ease: "none" },
+          { scale: 1, rotate: 0, opacity: 1, stagger: 0.08, ease: "none" },
           ">-0.05"
         );
 
@@ -329,31 +327,12 @@ const WhatMakesUsDifferent = () => {
       });
 
       gsap.fromTo(
-        promoPieces,
-        { y: isTouch ? 18 : 32, scale: 0.98, autoAlpha: 0 },
-        {
-          y: 0,
-          scale: 1,
-          autoAlpha: 1,
-          stagger: 0.07,
-          duration: isTouch ? 0.32 : 0.46,
-          ease: "power3.out",
-          scrollTrigger: {
-            trigger: ".promo-banner",
-            start: "top 86%",
-            once: true,
-          },
-        }
-      );
-
-      gsap.fromTo(
         diffCards,
-        { y: isTouch ? 18 : 34, scale: 0.97, autoAlpha: 0 },
+        { y: isTouch ? 16 : 28, opacity: 0 },
         {
           y: 0,
-          scale: 1,
-          autoAlpha: 1,
-          stagger: isTouch ? 0.05 : 0.1,
+          opacity: 1,
+          stagger: isTouch ? 0.05 : 0.09,
           duration: isTouch ? 0.32 : 0.46,
           ease: "power3.out",
           scrollTrigger: {
@@ -363,82 +342,6 @@ const WhatMakesUsDifferent = () => {
           },
         }
       );
-
-      gsap.fromTo(
-        trustCardEls,
-        { y: isTouch ? 22 : 46, scale: 0.97, autoAlpha: 0 },
-        {
-          y: 0,
-          scale: 1,
-          autoAlpha: 1,
-          stagger: isTouch ? 0.05 : 0.11,
-          duration: isTouch ? 0.34 : 0.5,
-          ease: "power3.out",
-          scrollTrigger: {
-            trigger: ".trust-section",
-            start: "top 84%",
-            once: true,
-          },
-        }
-      );
-
-      gsap.fromTo(
-        trustIcons,
-        { y: 12, scale: 0.82, rotate: -5, autoAlpha: 0 },
-        {
-          y: 0,
-          scale: 1,
-          autoAlpha: 1,
-          stagger: 0.06,
-          duration: 0.34,
-          ease: "back.out(1.45)",
-          scrollTrigger: {
-            trigger: ".trust-section",
-            start: "top 76%",
-            once: true,
-          },
-        }
-      );
-
-      gsap.fromTo(
-        trustCopyItems,
-        { y: 12, autoAlpha: 0 },
-        {
-          y: 0,
-          autoAlpha: 1,
-          stagger: 0.025,
-          duration: 0.3,
-          ease: "power2.out",
-          scrollTrigger: {
-            trigger: ".trust-section",
-            start: "top 72%",
-            once: true,
-          },
-        }
-      );
-
-      if (!isTouch) {
-        parallaxImgs.forEach((img) => {
-          const frame = img.closest(".parallax-frame");
-          const isSoft = img.classList.contains("soft-parallax");
-          gsap.fromTo(
-            img,
-            { yPercent: isSoft ? -2 : -4, scale: isSoft ? 1.02 : 1.04 },
-            {
-              yPercent: isSoft ? 2 : 4,
-              scale: isSoft ? 1.01 : 1.025,
-              ease: "none",
-              scrollTrigger: {
-                trigger: frame || img,
-                start: "top bottom",
-                end: "bottom top",
-                scrub: 1.1,
-                invalidateOnRefresh: true,
-              },
-            }
-          );
-        });
-      }
 
       requestAnimationFrame(() => ScrollTrigger.refresh());
     }, pageRef);
@@ -455,7 +358,7 @@ const WhatMakesUsDifferent = () => {
   return (
     <section
       ref={pageRef}
-      className="relative z-20 w-full pt-16 sm:pt-20 bg-white overflow-hidden"
+      className="relative z-20 w-full overflow-hidden bg-white pt-16 sm:pt-20"
     >
       <div className="mx-auto flex max-w-5xl flex-col gap-8 px-4 sm:px-6 lg:px-8">
         {/* HEADER */}
@@ -463,26 +366,23 @@ const WhatMakesUsDifferent = () => {
           ref={headerRef}
           className="relative z-30 mx-auto flex w-full max-w-4xl flex-col items-center gap-6 text-center"
         >
-          <img
-            src="/icons/infoDark.png"
-            className="h-9 w-auto"
-            alt="Info icon"
-          />
-          <h2 className="font-bitter text-4xl sm:text-5xl lg:text-6xl font-bold text-black leading-tight">
-            <AnimatedWords text="What makes us different?" />
+          <img src="/icons/infoDark.png" className="h-9 w-auto" alt="" />
+          <h2 className="font-bitter text-4xl font-bold leading-tight text-black sm:text-5xl lg:text-6xl">
+            <AnimatedWords text="Why book Cape Town tours with Cape Frontier" />
           </h2>
-          <p className="wmud-subcopy max-w-2xl text-base sm:text-lg text-gray-600 leading-relaxed">
-            Discover the unique features and benefits that set us apart from the
-            competition. Benefit from our expertise and commitment.
+          <p className="wmud-subcopy max-w-2xl text-base leading-relaxed text-gray-600 sm:text-lg">
+            Private tours on request, group savings, convenient pickup and
+            secure online booking, all from a local Cape Town team.
           </p>
         </div>
 
-        {/* PILLS */}
+        {/* PILLS (internal links) */}
         <div className="wmud-pill-wrap relative z-10 flex flex-wrap justify-center gap-4">
           {chips.map((item) => (
-            <div
+            <Link
               key={item.title}
-              className="wmud-pill relative rounded-full bg-white px-6 py-2.5 font-bitter text-sm font-medium text-black shadow-sm transition-shadow hover:shadow-md will-change-transform"
+              to={item.to}
+              className="wmud-pill relative inline-block rounded-full bg-white px-6 py-2.5 font-bitter text-sm font-medium text-black shadow-sm transition-shadow will-change-transform hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
             >
               {item.title}
               {item.isNew && (
@@ -490,28 +390,21 @@ const WhatMakesUsDifferent = () => {
                   New tour
                 </span>
               )}
-            </div>
+            </Link>
           ))}
         </div>
 
-        {/* DIFFERENCE CARDS */}
-        <div className="diff-grid relative z-10 flex gap-4 overflow-x-auto pb-2 [-ms-overflow-style:none] [scrollbar-width:none] md:grid md:grid-cols-3 md:overflow-visible md:pb-0 [&::-webkit-scrollbar]:hidden">
-          {differenceCards.map((item) => (
+        {/* FOUR POINTS */}
+        <div className="diff-grid relative z-10 grid grid-cols-1 gap-x-8 gap-y-6 sm:grid-cols-2 md:grid-cols-4">
+          {differencePoints.map((item) => (
             <div
               key={item.title}
-              className="diff-card flex min-w-[76vw] flex-col items-start gap-3 rounded-2xl bg-white/80 p-5 shadow-sm backdrop-blur-sm transition-all hover:-translate-y-1 hover:shadow-lg sm:min-w-[18rem] md:min-w-0"
+              className="diff-card border-t-2 border-black pt-4"
             >
-              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-green-100">
-                <img
-                  src={item.icon}
-                  className="h-9 w-auto object-contain"
-                  alt=""
-                />
-              </div>
-              <p className="font-frank text-2xl font-bold text-black">
+              <h3 className="font-frank text-xl font-bold leading-snug text-black">
                 {item.title}
-              </p>
-              <p className="font-bitter text-sm text-gray-500 leading-relaxed">
+              </h3>
+              <p className="mt-2 font-bitter text-sm leading-relaxed text-gray-600">
                 {item.desc}
               </p>
             </div>
@@ -542,22 +435,6 @@ const WhatMakesUsDifferent = () => {
         {fleetVehicle && (
           <FleetModal vehicle={fleetVehicle} onClose={closeFleet} />
         )}
-
-        {/* PROMO BANNER */}
-        <div className="promo-banner relative z-10">
-          <div className="promo-piece mx-auto flex max-w-2xl items-center gap-3 rounded-full bg-green-100 px-4 py-2.5 shadow-sm transition hover:shadow-md">
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white shadow-sm">
-              <img
-                src="/icons/approvedGreen.png"
-                className="h-6 w-6 object-contain"
-                alt=""
-              />
-            </span>
-            <p className="min-w-0 font-bitter text-sm font-semibold text-green-900 leading-snug">
-              Book your group, pay securely, and receive manual confirmation.
-            </p>
-          </div>
-        </div>
       </div>
     </section>
   );

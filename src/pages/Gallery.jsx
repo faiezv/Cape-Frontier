@@ -8,7 +8,8 @@ import React, {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import { Helmet } from "react-helmet-async";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import Seo from "../components/Seo";
@@ -52,6 +53,10 @@ const SCROLL_HIDE_LIMIT = 120;
 
 // Fixed ambient hero clip (title matched against VIDEO_ORDER).
 const HERO_VIDEO_TITLE = "Welcome to Cape Frontier";
+
+// Portrait phone clip shown under the hero title (matched against the video
+// title / filename). It is removed from the "More from our tours" rail.
+const LIVE_VIDEO_TITLE = "We are live!";
 
 // Where the Experience section buttons send people. Change to match your routes.
 const TOURS_PATH = "/tours";
@@ -231,6 +236,9 @@ export const focusRing =
 
 export const hoverZoom = "[@media(hover:hover)]:group-hover:scale-105";
 
+// Descriptive alt text: file title plus brand and place, for image search.
+const altFor = (title) => `${title} | Cape Frontier tour, Cape Town`;
+
 const formatTime = (s) => {
   if (!Number.isFinite(s) || s <= 0) return "";
   const m = Math.floor(s / 60);
@@ -261,7 +269,7 @@ const ImageCard = memo(({ image, index, onOpen }) => {
       <img
         ref={imgRef}
         src={image.src}
-        alt={image.title}
+        alt={altFor(image.title)}
         loading={index < 6 ? "eager" : "lazy"}
         onLoad={() => setLoaded(true)}
         onError={() => setLoaded(true)}
@@ -405,7 +413,7 @@ const Lightbox = ({ index, onChange, onClose }) => {
           <img
             key={image.id}
             src={image.src}
-            alt={image.title}
+            alt={altFor(image.title)}
             className="gf-fade max-h-[58dvh] w-full object-contain landscape:max-h-[52dvh] sm:max-h-[70dvh]"
           />
           {count > 1 && (
@@ -522,22 +530,32 @@ const VolumeOffIcon = () => (
   </svg>
 );
 
-const AmbientVideo = ({ video }) => {
+const ExpandIcon = () => (
+  <svg
+    className="h-5 w-5"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <path d="M15 3h6v6" />
+    <path d="M9 21H3v-6" />
+    <path d="m21 3-7 7" />
+    <path d="m3 21 7-7" />
+  </svg>
+);
+
+const AmbientVideo = ({ video, onOpen, suspended = false }) => {
   const playerRef = useRef(null);
   const stageRef = useRef(null);
   const [inView, setInView] = useState(false);
   const [userPaused, setUserPaused] = useState(false);
   const [muted, setMuted] = useState(true); // autoplay requires muted on first play
-  const [detected, setDetected] = useState({});
 
-  const aspect = video.aspect || detected[video.id] || "landscape";
-  const shouldPlay = !userPaused && inView;
-
-  const noteAspect = useCallback((id, el) => {
-    if (!el?.videoWidth) return;
-    const next = el.videoWidth >= el.videoHeight ? "landscape" : "portrait";
-    setDetected((d) => (d[id] === next ? d : { ...d, [id]: next }));
-  }, []);
+  const shouldPlay = !userPaused && inView && !suspended;
 
   // Pause when out of view for perf; resume when back in view (unless user
   // explicitly paused).
@@ -571,27 +589,31 @@ const AmbientVideo = ({ video }) => {
   return (
     <div
       ref={stageRef}
-      className={`group/video relative w-full overflow-hidden rounded-2xl bg-neutral-950 shadow-[0_12px_40px_rgba(15,23,42,0.12)] sm:rounded-3xl ${
-        aspect === "landscape"
-          ? "aspect-video"
-          : "h-[min(66dvh,34rem)] sm:h-[min(72dvh,40rem)]"
-      }`}
+      className="group/video relative h-full w-full overflow-hidden rounded-2xl bg-neutral-950 shadow-[0_12px_40px_rgba(15,23,42,0.12)] sm:rounded-3xl"
     >
       <video
         ref={playerRef}
         key={video.id}
         src={video.src}
-        className="gf-fade h-full w-full object-contain"
+        className="gf-fade h-full w-full cursor-pointer object-cover"
         autoPlay
         muted
         loop
         playsInline
         preload="metadata"
-        onLoadedMetadata={(e) => noteAspect(video.id, e.currentTarget)}
+        onClick={onOpen}
       />
 
       {/* Controls overlay — always visible, glass buttons */}
       <div className="absolute bottom-3 right-3 z-10 flex items-center gap-2 sm:bottom-4 sm:right-4">
+        <button
+          type="button"
+          onClick={onOpen}
+          aria-label="Open video larger"
+          className={`grid h-11 w-11 place-items-center rounded-full bg-black/55 text-white backdrop-blur transition hover:bg-black/75 active:scale-95 ${focusRing}`}
+        >
+          <ExpandIcon />
+        </button>
         <button
           type="button"
           onClick={togglePlay}
@@ -622,6 +644,84 @@ const AmbientVideo = ({ video }) => {
           Tap <VolumeOnIcon /> for sound
         </div>
       )}
+    </div>
+  );
+};
+
+// ============================================================
+// 4b. LIVE CLIP (small portrait phone video under the hero title)
+// ============================================================
+
+const LiveClip = ({ video, onOpen }) => {
+  const wrapRef = useRef(null);
+  const videoRef = useRef(null);
+  const [inView, setInView] = useState(false);
+
+  useEffect(() => {
+    const el = wrapRef.current;
+    if (!el) return undefined;
+    const io = new IntersectionObserver(
+      ([entry]) => setInView(entry.isIntersecting),
+      { threshold: 0.2 },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
+  // Play only while visible; skip autoplay for reduced-motion users.
+  useEffect(() => {
+    const v = videoRef.current;
+    if (!v) return;
+    const reduce = window.matchMedia?.(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    if (inView && !reduce) v.play().catch(() => {});
+    else v.pause();
+  }, [inView]);
+
+  return (
+    <div className="h-full w-full">
+      <button
+        ref={wrapRef}
+        type="button"
+        onClick={onOpen}
+        aria-label={`Watch ${video.title}`}
+        className={`group relative block h-full w-full overflow-hidden rounded-2xl border border-black/[0.06] bg-neutral-900 shadow-[0_12px_40px_rgba(15,23,42,0.18)] transition duration-300 hover:border-blue-300 sm:rounded-3xl ${focusRing}`}
+      >
+        <video
+          ref={videoRef}
+          src={`${video.src}#t=0.1`}
+          className={`h-full w-full object-cover transition-transform duration-500 ${hoverZoom}`}
+          muted
+          loop
+          playsInline
+          preload="metadata"
+        />
+        <span className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-black/20" />
+
+        {/* LIVE badge */}
+        <span className="pointer-events-none absolute left-2.5 top-2.5 inline-flex items-center gap-1.5 rounded-full bg-red-600 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-white shadow">
+          <span className="h-1.5 w-1.5 rounded-full bg-white motion-safe:animate-pulse" />
+          Live
+        </span>
+
+        {/* Title + play chip */}
+        <span className="pointer-events-none absolute inset-x-2.5 bottom-2.5 flex items-center justify-between gap-2">
+          <span className="line-clamp-2 text-left font-frank text-xs font-bold leading-tight text-white xl:text-sm">
+            {video.title}
+          </span>
+          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white/90 text-blue-700 shadow transition group-hover:bg-blue-600 group-hover:text-white">
+            <svg
+              className="ml-0.5 h-4 w-4"
+              viewBox="0 0 24 24"
+              fill="currentColor"
+              aria-hidden="true"
+            >
+              <path d="M8 5v14l11-7z" />
+            </svg>
+          </span>
+        </span>
+      </button>
     </div>
   );
 };
@@ -1197,48 +1297,7 @@ const ExperienceSection = ({ onExplore }) => {
             ))}
           </ul>
 
-          {/* CTA banner: thick gradient outline, soft blue fill, gradient button with shine */}
-          <div
-            data-reveal
-            className="hero-gradient-bl mt-8 rounded-full bg-blue-250 p-[5px] shadow-[0_10px_30px_rgba(30,64,175,0.2)] sm:mt-10"
-          >
-            <div className="flex flex-col items-center gap-5 rounded-full bg-gradient-to-br from-blue-50 via-blue-100 to-indigo-100 px-5 py-8 text-center sm:flex-row sm:justify-between sm:gap-6 sm:px-8 sm:text-left">
-              <div>
-                <p className="font-frank text-xl font-bold leading-tight text-neutral-900 sm:text-2xl">
-                  Ready to make your own memories?
-                </p>
-                <p className="mt-1 font-bitter text-sm text-neutral-700 sm:text-base">
-                  Small-group and private tours across Cape Town and the Western
-                  Cape.
-                </p>
-              </div>
-
-              <button
-                type="button"
-                onClick={onExplore}
-                className={`group relative inline-flex shrink-0 items-center justify-center gap-2 overflow-hidden rounded-full bg-gradient-to-r from-blue-500 via-blue-600 to-indigo-600 px-8 py-3.5 text-sm font-bold text-white shadow-lg shadow-blue-600/30 ring-1 ring-inset ring-white/20 transition duration-300 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-blue-600/40 hover:brightness-110 active:translate-y-0 active:scale-95 ${focusRing}`}
-              >
-                {/* Moving highlight */}
-                <span
-                  aria-hidden="true"
-                  className="gf-shine pointer-events-none absolute inset-y-0 -left-1/2 w-1/3 bg-gradient-to-r from-transparent via-white/60 to-transparent"
-                />
-                <span className="relative">Browse our tours</span>
-                <svg
-                  className="relative h-4 w-4 transition-transform duration-300 group-hover:translate-x-1"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="M5 12h14M13 6l6 6-6 6" />
-                </svg>
-              </button>
-            </div>
-          </div>
+      
         </div>
       </div>
     </section>
@@ -1249,19 +1308,129 @@ const ExperienceSection = ({ onExplore }) => {
 // 7. MAIN COMPONENT
 // ============================================================
 
-const GALLERY_TITLE =
-  "Cape Town Tour Gallery | Real Photos & Videos | Cape Frontier";
+const GALLERY_TITLE = "Cape Town Tour Gallery | Photos & Videos | Cape Frontier";
 const GALLERY_DESCRIPTION =
-  "Browse real photos and welcome videos from Cape Frontier's small-group and private Cape Town tours — Table Mountain hikes, Bo-Kaap walks, V&A Waterfront evenings, Cape Winelands routes and guest stories from the Western Cape.";
+  "See real photos and videos from Cape Frontier's small-group and private Cape Town tours: Table Mountain, Bo-Kaap, V&A Waterfront, Cape Winelands and more.";
 
+// Visible H1 (keyword-led). The hero video keeps its own title in the popup.
+const HERO_TITLE = "Cape Town tour photos and videos";
 const HERO_DESCRIPTION =
-  "Small-group and private Cape Town tours — Table Mountain hikes, Bo-Kaap walks and Cape Winelands wine routes. Browse our tours to plan your next adventure.";
+  "Real moments from our small-group and private tours across Cape Town and the Western Cape.";
+
+// ------------------------------------------------------------
+// FAQ: shown on the page AND sent to search engines as FAQPage
+// JSON-LD, so keep the text plain and in sync. Only state facts
+// that are true for the business.
+// ------------------------------------------------------------
+const FAQ_ITEMS = [
+  {
+    q: "What can I see in the Cape Frontier tour gallery?",
+    a: "Real photos and videos from Cape Frontier's small-group and private tours in Cape Town and the Western Cape, including Table Mountain, Bo-Kaap, the V&A Waterfront, Seapoint, the Cape Winelands and sundowner experiences, plus guest stories filmed on tour.",
+  },
+  {
+    q: "Are these photos and videos from real tours?",
+    a: "Yes. Every photo and clip in this gallery was taken on a real Cape Frontier tour, including videos from our guests.",
+  },
+  {
+    q: "What tours does Cape Frontier run in Cape Town?",
+    a: "We run small-group and private tours across Cape Town and the Western Cape, from Table Mountain hikes and Bo-Kaap walks to Cape Winelands routes and multi-day trips along the Garden Route. You can browse every tour on our tours page.",
+    link: { to: TOURS_PATH, label: "Browse our tours" },
+  },
+  {
+    q: "Where in Cape Town were these videos filmed?",
+    a: "The clips come from places on our routes, such as Seapoint, the V&A Waterfront, Bo-Kaap and Table Mountain, with Stellenbosch for the winelands.",
+  },
+  {
+    q: "Should I choose a small-group tour or a private tour?",
+    a: "Either works. Small-group tours suit solo travellers, couples and friends who like sharing the day with other guests, while private tours are for your own group only.",
+  },
+  {
+    q: "Can I book a private tour in Cape Town?",
+    a: "Yes. Private tours are available on request at a fixed price, which we give you when you ask. Use the contact details at the bottom of this page to tell us what you have in mind.",
+    link: { href: "#contact-details", label: "Contact us" },
+  },
+  {
+    q: "How do I book a Cape Frontier tour?",
+    a: "Pick a tour on our tours page and book it there. If you have questions first, send us a message from the contact section at the bottom of this page.",
+    link: { to: TOURS_PATH, label: "See tours and book" },
+  },
+];
+
+const FAQ_SCHEMA = {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  mainEntity: FAQ_ITEMS.map(({ q, a }) => ({
+    "@type": "Question",
+    name: q,
+    acceptedAnswer: { "@type": "Answer", text: a },
+  })),
+};
+
+const FaqSection = () => (
+  <section aria-labelledby="faq-heading">
+    <div className="max-w-3xl">
+      <h2
+        id="faq-heading"
+        className="font-frank text-2xl font-bold leading-tight sm:text-3xl"
+      >
+        Cape Town tour questions, answered
+      </h2>
+      <p className="mt-2 font-bitter text-sm text-neutral-500 sm:text-base">
+        Quick answers about our tours and what you see in this gallery.
+      </p>
+
+      <div className="mt-6 divide-y divide-black/10 overflow-hidden rounded-2xl border border-black/[0.06] bg-white/70 backdrop-blur">
+        {FAQ_ITEMS.map((item) => (
+          <details key={item.q} className="group px-5 py-4 sm:px-6">
+            <summary
+              className={`flex cursor-pointer list-none items-center justify-between gap-4 font-frank text-base font-bold text-neutral-900 sm:text-lg [&::-webkit-details-marker]:hidden ${focusRing}`}
+            >
+              {item.q}
+              <svg
+                className="h-5 w-5 shrink-0 text-blue-600 transition-transform duration-300 group-open:rotate-180"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </summary>
+            <p className="mt-3 font-bitter text-sm leading-relaxed text-neutral-600 sm:text-base">
+              {item.a}
+            </p>
+            {item.link &&
+              (item.link.to ? (
+                <Link
+                  to={item.link.to}
+                  className={`mt-3 inline-block font-bitter text-sm font-bold text-blue-600 hover:text-blue-800 ${focusRing}`}
+                >
+                  {item.link.label}
+                </Link>
+              ) : (
+                <a
+                  href={item.link.href}
+                  className={`mt-3 inline-block font-bitter text-sm font-bold text-blue-600 hover:text-blue-800 ${focusRing}`}
+                >
+                  {item.link.label}
+                </a>
+              ))}
+          </details>
+        ))}
+      </div>
+    </div>
+  </section>
+);
 
 const Gallery = () => {
   const navigate = useNavigate();
   const [scrolled, setScrolled] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState(null);
   const [videoIndex, setVideoIndex] = useState(null);
+  const [heroIndex, setHeroIndex] = useState(null);
   const bgRef = useRef(null);
   const imagesSectionRef = useRef(null);
 
@@ -1273,9 +1442,28 @@ const Gallery = () => {
     [],
   );
 
-  const remainingVideos = useMemo(
-    () => (welcomeVideo ? videos.filter((v) => v.id !== welcomeVideo.id) : []),
+  // Portrait phone clip — "We are live!". Declared before remainingVideos.
+  const liveVideo = useMemo(
+    () =>
+      videos.find(
+        (v) =>
+          v.id !== welcomeVideo?.id &&
+          (normalize(v.title) === normalize(LIVE_VIDEO_TITLE) ||
+            normalize(v.filename) === normalize(LIVE_VIDEO_TITLE)),
+      ),
     [welcomeVideo],
+  );
+
+  // Both hero videos share one popup so you can flip between them.
+  const heroList = useMemo(
+    () => [welcomeVideo, liveVideo].filter(Boolean),
+    [welcomeVideo, liveVideo],
+  );
+
+  const remainingVideos = useMemo(
+    () =>
+      videos.filter((v) => v.id !== welcomeVideo?.id && v.id !== liveVideo?.id),
+    [welcomeVideo, liveVideo],
   );
 
   // Navbar panel past the doubled hide limit.
@@ -1325,6 +1513,8 @@ const Gallery = () => {
   const closeLightbox = useCallback(() => setLightboxIndex(null), []);
   const openVideo = useCallback((i) => setVideoIndex(i), []);
   const closeVideo = useCallback(() => setVideoIndex(null), []);
+  const openHero = useCallback((i) => setHeroIndex(i), []);
+  const closeHero = useCallback(() => setHeroIndex(null), []);
 
   const scrollToGallery = useCallback(() => {
     imagesSectionRef.current?.scrollIntoView({
@@ -1343,6 +1533,9 @@ const Gallery = () => {
         path="/gallery"
         regionalTag={false}
       />
+      <Helmet>
+        <script type="application/ld+json">{JSON.stringify(FAQ_SCHEMA)}</script>
+      </Helmet>
 
       <Styles />
 
@@ -1375,53 +1568,24 @@ const Gallery = () => {
             <div className="space-y-12 sm:space-y-16">
               {/* ── HERO ── */}
               {welcomeVideo && (
-                <section className="flex flex-col gap-6 lg:grid lg:grid-cols-[1.15fr_0.85fr] lg:items-center lg:gap-10">
-                  {/* Mobile title — sits above the video */}
-                  <h1 className="text-center font-frank text-3xl font-bold leading-tight text-neutral-900 sm:text-4xl lg:hidden">
-                    {welcomeVideo.title}
-                  </h1>
-
-                  {/* Ambient video with play/pause + mute controls */}
-                  <div className="min-w-0">
-                    <AmbientVideo video={welcomeVideo} />
-                  </div>
-
-                  {/* Text block */}
-                  <div className="text-center lg:text-left">
-                    <p className="hidden text-[11px] font-bold uppercase tracking-[0.2em] text-blue-600 lg:block">
-                      Cape Frontier Tours
-                    </p>
-                    <h1 className="hidden font-frank text-3xl font-bold leading-tight text-neutral-900 sm:text-4xl lg:block lg:text-5xl">
-                      {welcomeVideo.title}
+                <section className="flex flex-col gap-7 sm:gap-8">
+                  {/* Words first: big, left aligned, minimal. The min-height
+                      stops just short of the fold so the videos peek in from
+                      the bottom on desktop (about 70% of their height). Raise the vw value in the lg:min-h class to show more. Mobile and tablet have no reserved height, so the videos follow the text directly. */}
+                  <div className="flex flex-col items-center px-1 text-left sm:px-0 lg:min-h-[calc(100dvh_-_10rem_-_30vw)]">
+                    <h1 className="max-w-5xl text-balance font-frank text-[2rem] font-bold leading-[1.1] tracking-tight text-neutral-900 sm:text-5xl lg:text-6xl">
+                      {HERO_TITLE}
                     </h1>
-                    <p className="mx-auto mt-4 max-w-xl font-bitter text-sm leading-relaxed text-neutral-600 sm:text-base lg:mx-0 lg:text-lg">
+                    <p className="mt-3 max-w-md font-bitter text-base leading-relaxed text-neutral-600 sm:mt-5 sm:max-w-xl sm:text-lg">
                       {HERO_DESCRIPTION}
                     </p>
 
-                    <div className="mt-6 flex flex-wrap items-center justify-center gap-3 lg:justify-start">
-                      <button
-                        type="button"
-                        onClick={scrollToGallery}
-                        className={`inline-flex items-center justify-center gap-2 rounded-full bg-blue-600 px-6 py-3 text-sm font-bold text-white shadow-md shadow-blue-600/20 transition hover:bg-blue-700 active:scale-95 ${focusRing}`}
-                      >
-                        See gallery
-                        <svg
-                          className="h-4 w-4"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2.5"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          aria-hidden="true"
-                        >
-                          <path d="M12 5v14M5 12l7 7 7-7" />
-                        </svg>
-                      </button>
+                    <div className="mt-6 grid grid-cols-2 gap-3 sm:mt-7 sm:flex sm:flex-wrap sm:items-center">
+
                       <button
                         type="button"
                         onClick={() => navigate(-1)}
-                        className={`inline-flex items-center justify-center gap-2 rounded-full border border-neutral-300 bg-white px-6 py-3 text-sm font-bold text-neutral-800 transition hover:border-neutral-400 hover:bg-neutral-50 active:scale-95 ${focusRing}`}
+                        className={`inline-flex w-full items-center justify-center gap-2 rounded-full border border-neutral-300 bg-white px-5 py-3 text-sm sm:w-auto sm:px-6 font-bold text-neutral-800 transition hover:border-neutral-400 hover:bg-neutral-50 active:scale-95 ${focusRing}`}
                       >
                         <svg
                           className="h-4 w-4"
@@ -1437,7 +1601,49 @@ const Gallery = () => {
                         </svg>
                         Back
                       </button>
+                      <button
+                        type="button"
+                        onClick={scrollToGallery}
+                        className={`inline-flex w-full items-center justify-center gap-2 rounded-full bg-blue-600 px-5 py-3 text-sm sm:w-auto sm:px-6 font-bold text-white shadow-md shadow-blue-600/20 transition hover:bg-blue-700 active:scale-95 ${focusRing}`}
+                      >
+                        See gallery
+                        <svg
+                          className="h-4 w-4"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2.5"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          aria-hidden="true"
+                        >
+                          <path d="M12 5v14M5 12l7 7 7-7" />
+                        </svg>
+                      </button>
                     </div>
+                  </div>
+
+                  {/* Two videos, same height, different widths.
+                      Desktop: row fills the full max width (16:9 + 9:16 share
+                      one height). Mobile/tablet: swipe row where the second
+                      video peeks in from the right. */}
+                  <div className="lg:px-6 xl:px-10">
+                  <div className="-mx-4 flex h-[46vw] snap-x snap-mandatory scroll-pl-5 gap-3 overflow-x-auto px-5 [-ms-overflow-style:none] [scrollbar-width:none] sm:-mx-6 sm:h-[38vw] sm:scroll-pl-6 sm:px-6 lg:mx-0 lg:h-auto lg:aspect-[2.34/1] lg:snap-none lg:gap-4 lg:overflow-visible lg:px-0 [&::-webkit-scrollbar]:hidden">
+                    <div className="aspect-video h-full shrink-0 snap-start lg:aspect-auto lg:h-auto lg:min-w-0 lg:flex-[256] lg:shrink">
+                      <AmbientVideo
+                        video={welcomeVideo}
+                        onOpen={() => openHero(0)}
+                        suspended={heroIndex !== null}
+                      />
+                    </div>
+                    {liveVideo && (
+                      <div className="aspect-[9/16] h-full shrink-0 snap-start lg:aspect-auto lg:h-auto lg:min-w-0 lg:flex-[81] lg:shrink">
+                        <LiveClip video={liveVideo} onOpen={() => openHero(1)} />
+                      </div>
+                    )}
+                    {/* End spacer so the last video can scroll clear of the edge on mobile */}
+                    <div aria-hidden="true" className="w-1 shrink-0 lg:hidden" />
+                  </div>
                   </div>
                 </section>
               )}
@@ -1462,7 +1668,7 @@ const Gallery = () => {
                 <VideoRail
                   list={remainingVideos}
                   onOpen={openVideo}
-                  paused={videoIndex !== null}
+                  paused={videoIndex !== null || heroIndex !== null}
                 />
               )}
 
@@ -1470,6 +1676,9 @@ const Gallery = () => {
               {(hasImages || hasVideos) && (
                 <ExperienceSection onExplore={goToTours} />
               )}
+
+              {/* ── FAQ: answers common search questions ── */}
+              <FaqSection />
 
               {/* Fallback if no media has been added yet */}
               {!hasVideos && !hasImages && (
@@ -1490,7 +1699,7 @@ const Gallery = () => {
       {/* Site footer — below everything */}
       <div
         id="contact-details"
-        className="mx-auto w-full max-w-7xl scroll-mt-40 px-4 pb-6 sm:px-6 sm:pb-8 lg:px-8"
+        className="mx-auto w-full  scroll-mt-40"
       >
         <SiteFooter />
       </div>
@@ -1511,6 +1720,16 @@ const Gallery = () => {
           index={videoIndex}
           onChange={setVideoIndex}
           onClose={closeVideo}
+        />
+      )}
+
+      {/* Hero popup: main video + "We are live!" */}
+      {heroIndex !== null && (
+        <VideoModal
+          list={heroList}
+          index={heroIndex}
+          onChange={setHeroIndex}
+          onClose={closeHero}
         />
       )}
     </>

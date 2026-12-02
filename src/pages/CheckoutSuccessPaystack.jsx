@@ -7,9 +7,9 @@ import React, {
 } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import gsap from "gsap";
-import Seo from '../components/Seo.jsx'
+import Seo from "../components/Seo.jsx";
 
-// ---------- Helpers (unchanged) ----------
+// ---------- Helpers ----------
 const formatDate = (dateValue) => {
   if (!dateValue) return "Date to be confirmed";
   const date = new Date(dateValue);
@@ -52,32 +52,19 @@ const getEmailStatusLabel = (emailStatus) => {
   return "Email pending";
 };
 
-const getPaymentStatusLabel = (paymentStatus) => {
-  if (paymentStatus === "success") return "Successful";
-  if (paymentStatus === "verifying") return "Verifying";
-  if (paymentStatus === "error") return "Needs review";
-  return "Pending";
-};
+const getPickupLocation = (bookingDetails) =>
+  bookingDetails?.pickupLocation ||
+  bookingDetails?.pickup ||
+  "Pickup location to be confirmed";
 
-const getPickupLocation = (bookingDetails) => {
-  return (
-    bookingDetails?.pickupLocation ||
-    bookingDetails?.pickup ||
-    "Pickup location to be confirmed"
-  );
-};
+const getPickupTime = (bookingDetails) =>
+  bookingDetails?.pickupTimeLabel ||
+  bookingDetails?.pickupTime ||
+  bookingDetails?.preferredPickupTime ||
+  bookingDetails?.time ||
+  "To be confirmed";
 
-const getPickupTime = (bookingDetails) => {
-  return (
-    bookingDetails?.pickupTimeLabel ||
-    bookingDetails?.pickupTime ||
-    bookingDetails?.preferredPickupTime ||
-    bookingDetails?.time ||
-    "To be confirmed"
-  );
-};
-
-// ---------- UI sub-components (unchanged) ----------
+// ---------- UI sub-components ----------
 const Pill = ({ children, tone = "neutral" }) => {
   const tones = {
     neutral: "bg-white/80 text-slate-600 border-white/70",
@@ -95,6 +82,7 @@ const Pill = ({ children, tone = "neutral" }) => {
 };
 
 const DetailCard = ({ label, value, note, tone = "white" }) => {
+  const dark = tone === "dark";
   const tones = {
     white: "bg-white/88 text-slate-900",
     blue: "bg-blue-50 text-slate-900",
@@ -106,21 +94,18 @@ const DetailCard = ({ label, value, note, tone = "white" }) => {
       className={`rounded-[1.35rem] p-4 shadow-[0_12px_30px_rgba(7,31,79,0.06)] ${tones[tone] || tones.white}`}
     >
       <p
-        className={`text-[10px] font-bold uppercase tracking-[0.2em] ${tone === "dark" ? "text-white/45" : "text-slate-400"
-          }`}
+        className={`text-[10px] font-bold uppercase tracking-[0.2em] ${dark ? "text-white/45" : "text-slate-400"}`}
       >
         {label}
       </p>
       <p
-        className={`mt-2 break-words font-frank text-2xl font-bold leading-none ${tone === "dark" ? "text-white" : "text-[#071f4f]"
-          }`}
+        className={`mt-2 break-words font-frank text-2xl font-bold leading-none ${dark ? "text-white" : "text-[#071f4f]"}`}
       >
         {value}
       </p>
       {note && (
         <p
-          className={`mt-2 text-xs leading-5 ${tone === "dark" ? "text-white/60" : "text-slate-500"
-            }`}
+          className={`mt-2 text-xs leading-5 ${dark ? "text-white/60" : "text-slate-500"}`}
         >
           {note}
         </p>
@@ -155,7 +140,7 @@ const CheckoutSuccessPaystack = () => {
   const navigate = useNavigate();
   const location = useLocation();
 
-  // Refs for animations (unchanged)
+  // Refs for animations
   const pageRef = useRef(null);
   const heroRef = useRef(null);
   const badgeRef = useRef(null);
@@ -168,12 +153,13 @@ const CheckoutSuccessPaystack = () => {
 
   const [countdown, setCountdown] = useState(300);
 
-  // ---------- Paystack reference ----------
+  // ---------- URL params ----------
   const searchParams = useMemo(
     () => new URLSearchParams(location.search),
     [location.search],
   );
   const reference = searchParams.get("reference") || searchParams.get("trxref");
+  const quoteRef = searchParams.get("ref");
 
   // Initial checkout data from router state or sessionStorage
   const initialCheckout = useMemo(() => {
@@ -188,6 +174,8 @@ const CheckoutSuccessPaystack = () => {
         checkoutStops: location.state.checkoutStops || [],
         bookingReference: location.state.bookingReference,
         emailPayload: location.state.emailPayload || null,
+        isPrivateTourRequest: location.state.isPrivateTourRequest,
+        emailSent: location.state.emailSent,
         paymentProvider: "paystack",
       };
     }
@@ -196,27 +184,37 @@ const CheckoutSuccessPaystack = () => {
 
   const [storedCheckout, setStoredCheckoutState] = useState(initialCheckout);
 
-  // ---------- REF to avoid dependency loop ----------
-  // Always holds the latest checkout data without causing re-renders of the effect
+  // Always holds the latest checkout data without re-running effects
   const storedCheckoutRef = useRef(storedCheckout);
   useEffect(() => {
     storedCheckoutRef.current = storedCheckout;
   }, [storedCheckout]);
 
+  // ---------- Private tour quote request ----------
+  // No payment and no Paystack reference. The quote API already sent the
+  // emails before we got here, so nothing is verified or re-sent.
+  const isQuote =
+    searchParams.get("quote") === "1" ||
+    Boolean(initialCheckout?.isPrivateTourRequest);
+
   // Payment status
   const [paymentStatus, setPaymentStatus] = useState(
-    reference ? "verifying" : "error",
+    isQuote ? "quote" : reference ? "verifying" : "error",
   );
   const [paymentMessage, setPaymentMessage] = useState(
-    reference
-      ? "Verifying your Paystack payment before finalising the booking."
-      : "No payment reference found. Please contact support.",
+    isQuote
+      ? "Your private tour request is in. We'll email you a custom quote. Nothing has been charged."
+      : reference
+        ? "Verifying your Paystack payment before finalising the booking."
+        : "No payment reference found. Please contact support.",
   );
 
   // Email status
-  const [emailStatus, setEmailStatus] = useState("idle");
+  const [emailStatus, setEmailStatus] = useState(
+    isQuote ? (initialCheckout?.emailSent === false ? "failed" : "sent") : "idle",
+  );
 
-  // ---------- Derived data (unchanged) ----------
+  // ---------- Derived data ----------
   const tour = location.state?.tour || storedCheckout?.tour || null;
   const bookingDetails =
     location.state?.bookingDetails || storedCheckout?.bookingDetails || null;
@@ -236,13 +234,12 @@ const CheckoutSuccessPaystack = () => {
   const pricingSummary =
     location.state?.pricingSummary || storedCheckout?.pricingSummary || null;
 
-  const notes = location.state?.notes || storedCheckout?.notes || "";
-
   const bookingReference =
     location.state?.bookingReference ||
     storedCheckout?.bookingReference ||
     storedCheckout?.emailPayload?.bookingReference ||
     storedCheckout?.emailPayload?.bookingRef ||
+    quoteRef ||
     reference ||
     "Pending confirmation";
 
@@ -269,16 +266,18 @@ const CheckoutSuccessPaystack = () => {
     bookingDetails || storedCheckout?.emailPayload,
   );
 
-  const isPrivate = Boolean(
-    bookingDetails?.isPrivate ||
-    bookingDetails?.pricingOptions?.isPrivate ||
-    storedCheckout?.emailPayload?.isPrivate,
-  );
+  const isPrivate =
+    isQuote ||
+    Boolean(
+      bookingDetails?.isPrivate ||
+        bookingDetails?.pricingOptions?.isPrivate ||
+        storedCheckout?.emailPayload?.isPrivate,
+    );
 
   const isCustom = Boolean(
     bookingDetails?.isCustom ||
-    bookingDetails?.pricingOptions?.isCustom ||
-    storedCheckout?.emailPayload?.isCustom,
+      bookingDetails?.pricingOptions?.isCustom ||
+      storedCheckout?.emailPayload?.isCustom,
   );
 
   const participants =
@@ -287,12 +286,11 @@ const CheckoutSuccessPaystack = () => {
     storedCheckout?.emailPayload?.participants ||
     1;
 
-  const paymentStatusLabel = getPaymentStatusLabel(paymentStatus);
   const emailStatusLabel = getEmailStatusLabel(emailStatus);
   const isVerifyingPayment = paymentStatus === "verifying";
   const isPaymentError = paymentStatus === "error";
 
-  // Scroll to top on mount (unchanged)
+  // Scroll to top on mount
   useEffect(() => {
     window.scrollTo(0, 0);
     if (window.lenis) {
@@ -301,9 +299,9 @@ const CheckoutSuccessPaystack = () => {
     }
   }, []);
 
-  // ---------- Paystack verification + email ----------
+  // ---------- Paystack verification + email (paid bookings only) ----------
   useEffect(() => {
-    if (!reference) return; // no reference, stay in error state
+    if (isQuote || !reference) return; // quote: nothing to verify
     let cancelled = false;
 
     const verifyAndSendEmail = async () => {
@@ -311,7 +309,6 @@ const CheckoutSuccessPaystack = () => {
         setPaymentStatus("verifying");
         setPaymentMessage("Verifying your Paystack payment...");
 
-        // Call your paystack-verify API endpoint
         const res = await fetch(`/api/paystack-verify?reference=${reference}`);
         const data = await res.json();
 
@@ -321,13 +318,11 @@ const CheckoutSuccessPaystack = () => {
 
         if (cancelled) return;
 
-        // Payment confirmed
         setPaymentStatus("success");
         setPaymentMessage(
           "Payment verified. Cape Frontier will confirm final pickup and vehicle details via WhatsApp.",
         );
 
-        // Build final checkout data using the REF, not the state variable
         const currentCheckout =
           storedCheckoutRef.current || getStoredCheckout() || {};
         const finalBookingReference =
@@ -352,10 +347,9 @@ const CheckoutSuccessPaystack = () => {
           paymentProvider: "paystack",
         };
 
-        setStoredCheckout(updatedCheckout); // updates state but will NOT re-run this effect
+        setStoredCheckout(updatedCheckout);
         setStoredCheckoutState(updatedCheckout);
 
-        // Send booking email
         await sendBookingEmail(emailPayload, reference);
       } catch (error) {
         if (cancelled) return;
@@ -363,9 +357,9 @@ const CheckoutSuccessPaystack = () => {
         setPaymentStatus("error");
         setPaymentMessage(
           error.message ||
-          "Payment verification failed. Please contact Cape Frontier with your reference.",
+            "Payment verification failed. Please contact Cape Frontier with your reference.",
         );
-        setEmailStatus("failed"); // leave "pending" state
+        setEmailStatus("failed");
       }
     };
 
@@ -397,7 +391,6 @@ const CheckoutSuccessPaystack = () => {
           sessionStorage.setItem(emailSentKey, "true");
           setEmailStatus("sent");
 
-          // Update checkout to reflect email sent
           const emailedCheckout = {
             ...storedCheckoutRef.current,
             emailSent: true,
@@ -421,9 +414,9 @@ const CheckoutSuccessPaystack = () => {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [reference]); // Only reference; storedCheckout is accessed via ref
+  }, [reference, isQuote]);
 
-  // ---------- Animations (unchanged) ----------
+  // ---------- Animations ----------
   useLayoutEffect(() => {
     if (!pageRef.current) return;
     const ctx = gsap.context(() => {
@@ -504,7 +497,7 @@ const CheckoutSuccessPaystack = () => {
     return () => ctx.revert();
   }, []);
 
-  // Countdown timer (unchanged)
+  // Countdown timer
   useEffect(() => {
     const timer = setInterval(() => {
       setCountdown((prev) => {
@@ -525,11 +518,52 @@ const CheckoutSuccessPaystack = () => {
     return `${mins}:${String(secs).padStart(2, "0")}`;
   };
 
-  // ---------- JSX (unchanged) ----------
+  // ---------- Copy that differs between a booking and a quote request ----------
+  const eyebrow = isQuote
+    ? "Quote requested"
+    : isVerifyingPayment
+      ? "Verifying payment"
+      : isPaymentError
+        ? "Payment needs review"
+        : "Payment complete";
+
+  const heading = isQuote
+    ? "Request received."
+    : isVerifyingPayment
+      ? "Confirming booking."
+      : isPaymentError
+        ? "Payment not confirmed."
+        : "Booking confirmed.";
+
+  const emailHeading =
+    emailStatus === "sent"
+      ? "Email sent to customer."
+      : emailStatus === "sending"
+        ? "Sending customer email."
+        : emailStatus === "failed"
+          ? "Email needs manual follow-up."
+          : "Email pending.";
+
+  const emailIntro =
+    emailStatus === "sent"
+      ? "Confirmation details have been sent to "
+      : emailStatus === "sending"
+        ? "Confirmation details are being sent to "
+        : emailStatus === "failed"
+          ? isQuote
+            ? "Your request was received, but the confirmation email should be checked manually for "
+            : "Payment is verified, but the email should be checked manually for "
+          : "Email confirmation will be sent to ";
+
+  // ---------- JSX ----------
   return (
     <>
       <Seo
-        title="Booking Confirmed | Cape Frontier Travel"
+        title={
+          isQuote
+            ? "Quote Request Received | Cape Frontier Travel"
+            : "Booking Confirmed | Cape Frontier Travel"
+        }
         path="/success"
         noindex
       />
@@ -581,22 +615,14 @@ const CheckoutSuccessPaystack = () => {
                   </div>
 
                   <p className="mt-5 font-bitter text-[10px] font-black uppercase tracking-[0.3em] text-blue-500">
-                    {isVerifyingPayment
-                      ? "Verifying payment"
-                      : isPaymentError
-                        ? "Payment needs review"
-                        : "Payment complete"}
+                    {eyebrow}
                   </p>
 
                   <h1
                     ref={titleRef}
                     className="mt-3 font-frank text-5xl font-bold leading-[0.86] text-[#071f4f] sm:text-6xl md:text-7xl"
                   >
-                    {isVerifyingPayment
-                      ? "Confirming booking."
-                      : isPaymentError
-                        ? "Payment not confirmed."
-                        : "Booking confirmed."}
+                    {heading}
                   </h1>
 
                   <p
@@ -614,7 +640,7 @@ const CheckoutSuccessPaystack = () => {
                       onClick={() => window.print()}
                       className="rounded-full bg-white px-6 py-3 text-sm font-bold text-slate-700 shadow-[0_10px_28px_rgba(7,31,79,0.06)] transition hover:-translate-y-0.5 hover:bg-green-200 hover:text-green-950"
                     >
-                      Print receipt
+                      {isQuote ? "Print request" : "Print receipt"}
                     </button>
                     <button
                       onClick={() => navigate("/")}
@@ -638,22 +664,10 @@ const CheckoutSuccessPaystack = () => {
                       Customer confirmation
                     </p>
                     <h2 className="mt-2 font-frank text-3xl font-bold leading-none">
-                      {emailStatus === "sent"
-                        ? "Email sent to customer."
-                        : emailStatus === "sending"
-                          ? "Sending customer email."
-                          : emailStatus === "failed"
-                            ? "Email needs manual follow-up."
-                            : "Email pending."}
+                      {emailHeading}
                     </h2>
                     <p className="mt-3 break-words text-sm font-semibold leading-6 text-white/72">
-                      {emailStatus === "sent"
-                        ? "Confirmation details have been sent to "
-                        : emailStatus === "sending"
-                          ? "Confirmation details are being sent to "
-                          : emailStatus === "failed"
-                            ? "Payment is verified, but the email should be checked manually for "
-                            : "Email confirmation will be sent to "}
+                      {emailIntro}
                       <span className="text-green-200">{customerEmail}</span>.
                     </p>
                     {ccParticipantEmails.length > 0 && (
@@ -667,14 +681,18 @@ const CheckoutSuccessPaystack = () => {
 
                   <div className="mt-4 grid gap-3 sm:grid-cols-2">
                     <DetailCard
-                      label="Booking ref"
+                      label={isQuote ? "Quote ref" : "Booking ref"}
                       value={bookingReference}
                       note="Save this reference for support."
                     />
                     <DetailCard
-                      label="Amount paid"
-                      value={totalAmountLabel || "Paid"}
-                      note={selectedCurrency}
+                      label={isQuote ? "Price" : "Amount paid"}
+                      value={isQuote ? "On request" : totalAmountLabel || "Paid"}
+                      note={
+                        isQuote
+                          ? "Nothing has been charged."
+                          : selectedCurrency
+                      }
                       tone="green"
                     />
                     <DetailCard
@@ -708,9 +726,9 @@ const CheckoutSuccessPaystack = () => {
                           {pickupLocation}
                         </p>
                         <p className="mt-1 text-xs leading-5 text-slate-500">
-                          Vehicle is confirmed after purchase and selected based
-                          on group size, route, luggage, availability, and
-                          operations.
+                          {isQuote
+                            ? "Your booking is only confirmed once you accept the quote and pay. Vehicle and pickup details are confirmed then."
+                            : "Vehicle is confirmed after purchase and selected based on group size, route, luggage, availability, and operations."}
                         </p>
                       </div>
                     </div>
@@ -719,10 +737,13 @@ const CheckoutSuccessPaystack = () => {
                   <div className="mt-4 flex flex-wrap gap-2">
                     {isPrivate && <Pill tone="green">Private tour</Pill>}
                     {isCustom && <Pill tone="green">Custom trip</Pill>}
+                    {isQuote && <Pill tone="blue">Quote requested</Pill>}
                     <Pill tone={emailStatus === "failed" ? "neutral" : "blue"}>
                       {emailStatusLabel}
                     </Pill>
-                    <Pill tone="dark">Vehicle confirmed later</Pill>
+                    <Pill tone="dark">
+                      {isQuote ? "Nothing charged" : "Vehicle confirmed later"}
+                    </Pill>
                   </div>
                 </div>
               </div>

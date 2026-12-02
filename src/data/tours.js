@@ -3658,6 +3658,7 @@ export const tours = [
     slug: "robben-island-half-day-tour",
     canonicalPath: "/tours/robben-island-half-day-tour",
     childFriendly: true,
+    daysInAdvance: 7,
 
     seo: {
       title: "Robben Island Half Day Tour | Cape Frontier Tours",
@@ -6508,7 +6509,7 @@ export const tours = [
     stops: [
       {
         stop: 1,
-        title: "Cool Runnings Toboggan Park",
+        name: "Cool Runnings Toboggan Park",
         subtitle: "Adventure Start",
         location: "",
         time: "08:30 – 10:00",
@@ -6539,7 +6540,7 @@ export const tours = [
 
       {
         stop: 2,
-        title: "The Alpaca Loom Coffee Shop & Weaving Studio",
+        name: "The Alpaca Loom Coffee Shop & Weaving Studio",
         subtitle: "Animals & Coffee",
         location: "Paarl",
         time: "10:30 – 11:30",
@@ -6568,7 +6569,7 @@ export const tours = [
 
       {
         stop: 3,
-        title: "Franschhoek Village Exploration",
+        name: "Franschhoek Village Exploration",
         subtitle: "Scenic Exploration",
         location: "Franschhoek",
         time: "12:00 – 14:00",
@@ -6599,7 +6600,7 @@ export const tours = [
 
       {
         stop: 4,
-        title: "Huguenot Fine Chocolates",
+        name: "Huguenot Fine Chocolates",
         subtitle: "Belgian Chocolate Tasting",
         location: "Franschhoek",
         time: "14:00 – 14:30",
@@ -6630,7 +6631,7 @@ export const tours = [
 
       {
         stop: 5,
-        title: "Babylonstoren Farm & Gardens",
+        name: "Babylonstoren Farm & Gardens",
         subtitle: "Gardens, Wine & Farm Experience",
         location: "Simondium",
         time: "14:45 – 16:00",
@@ -6661,7 +6662,7 @@ export const tours = [
 
       {
         stop: 6,
-        title: "Return to Cape Town",
+        name: "Return to Cape Town",
         subtitle: "Scenic Return",
         location: "Cape Town",
         time: "16:00 – 17:00",
@@ -6708,13 +6709,13 @@ export const tours = [
       "Cape Town",
     ],
   },
-  // Family-Wine-Tour
+  // Family-Vineyard-Adventure
   {
     id: 22,
     type: TOUR_TYPES.PACKAGES,
     category: TOUR_MODIFIERS.DAY_TOUR,
 
-    title: "Family Wine Tour with Kids Activities",
+    title: "Family Vineyard Adventure",
     slug: "full-day-family-wine-tour-stellenbosch",
     canonicalPath: "/tours/full-day-family-wine-tour-stellenbosch",
     childFriendly: true,

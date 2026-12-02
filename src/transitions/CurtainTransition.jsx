@@ -124,7 +124,7 @@ const CurtainTransition = ({ pathname, outlet, onSwap, onReady }) => {
       {mounted && (
         <motion.div
           aria-hidden="true"
-          className="pointer-events-none fixed inset-0 z-[9985] flex flex-col items-center justify-center border-y-[3px] border-blue-600 bg-white shadow-[0_0_40px_rgba(37,99,235,0.15)]"
+          className="pointer-events-none fixed inset-0 z-[100002] flex flex-col items-center justify-center border-y-[3px] border-blue-600 bg-white shadow-[0_0_40px_rgba(37,99,235,0.15)]"
           variants={curtainVariants}
           initial="hidden"
           animate={curtain}

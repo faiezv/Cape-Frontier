@@ -1,7 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
-import CheckoutSummary from "../Booking/CheckoutSummary";
+import CheckoutSummary, {
+  PRIVATE_TOUR_EXTRA_KEY as _PRIVATE_TOUR_EXTRA_KEY_IMPORT,
+} from "../Booking/CheckoutSummary";
 import TourOptions from "../TourDetails/TourOptions.jsx";
 import KidsActivities from "../TourDetails/KidsActivities.jsx";
 import { KIDS_ACTIVITIES } from "../../data/kidsActivities.js";
@@ -14,28 +16,29 @@ import {
   formatMoney,
 } from "../../utils/pricingEngine.js";
 
-// Same building blocks + seat logic as the full Booking page
+import { BAND_AGE, MAX_GUESTS } from "../Booking/BookingConstants.js";
 import {
-  BAND_AGE,
-  MAX_GUESTS,
-} from "../Booking/BookingConstants.js";
-import {
-  TravellerDetailsSection,
   GroupSizeSection,
   PickupLocationSection,
 } from "../Booking/BookingSections.jsx";
 
+// Hard fallback: if the import above is undefined (e.g. a stale duplicate
+// CheckoutSummary is on disk), we still key the extras the same way the
+// component does. This is the exact string CheckoutSummary writes.
+const PRIVATE_TOUR_EXTRA_KEY = _PRIVATE_TOUR_EXTRA_KEY_IMPORT || "Private tour";
+
 const DEFAULT_CENTER = { lat: -33.9249, lng: 18.4241 };
-const BAR_HEIGHT = 56; // px, must match the sticky bar's h-14
+const PV_SPARKS = [0, 60, 120, 180, 240, 300];
+const BAR_HEIGHT = 72; // px, must match the sticky bar's h-[4.5rem]
+
+// Private tour requests are POSTed here (no payment). Change to match your API.
+const QUOTE_API_URL = "/api/quote-request";
 
 export const CONTACT_EMAIL = "admin@cape-frontier.co.za";
 export const CONTACT_NUMBER = "(+27)72 264 7284";
 export const CONTACT_TEL = "+27722647284";
 
 // ─── Reading the selected currency from the shared currency context ──────────
-// useCurrency() can name the selected code differently depending on how the
-// provider was written, so check the usual names, then fall back to the first
-// 3-letter code found on the context.
 const CODE_RE = /^[A-Z]{3}$/;
 const toCode = (v) => {
   if (!v) return null;
@@ -43,7 +46,8 @@ const toCode = (v) => {
     const u = v.trim().toUpperCase();
     return CODE_RE.test(u) ? u : null;
   }
-  if (typeof v === "object") return toCode(v.code ?? v.currency ?? v.id ?? v.value);
+  if (typeof v === "object")
+    return toCode(v.code ?? v.currency ?? v.id ?? v.value);
   return null;
 };
 const getContextCurrency = (ctx) => {
@@ -129,6 +133,15 @@ const getCheckoutStops = (tour) =>
         .filter((s) => s.name)
     : [];
 
+// Today + n days as YYYY-MM-DD in the visitor's local time
+const addDaysISO = (n = 0) => {
+  const d = new Date();
+  d.setDate(d.getDate() + n);
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000)
+    .toISOString()
+    .slice(0, 10);
+};
+
 // ─── Seat helpers (same logic as Booking.jsx) ────────────────────────────────
 
 const deriveSeatState = (assignments) => {
@@ -175,44 +188,56 @@ const startingSeats = (minPeople) => {
   return assignments;
 };
 
-// ─── Small UI piece (private / custom toggles) ───────────────────────────────
-
-function ToggleCard({ active, title, text, price, onClick }) {
+// ─── Floating-label input ────────────────────────────────────────────────────
+function FloatingField({
+  id,
+  label,
+  alwaysFloat = false,
+  className = "",
+  ...props
+}) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={active}
-      className={`flex flex-1 flex-col justify-between rounded-2xl border p-4 text-left transition ${
-        active
-          ? "border-green-300 bg-green-200 text-green-950"
-          : "border-black/5 bg-white text-neutral-700 hover:border-green-200 hover:bg-green-50"
-      }`}
-    >
-      <span className="flex items-center justify-between gap-2">
-        <span className="text-sm font-bold">{title}</span>
-        <span className="rounded-full bg-white/70 px-2 py-0.5 text-[10px] font-bold text-neutral-500">
-          {active ? "Added" : "Optional"}
-        </span>
-      </span>
-      <span className="mt-1 text-xs leading-5 opacity-75">{text}</span>
-      <span className="mt-2 text-xs font-bold">{price}</span>
-    </button>
+    <div className={`relative ${className}`}>
+      <input
+        id={id}
+        placeholder=" "
+        {...props}
+        className="peer block w-full rounded-xl border border-neutral-300 bg-white px-3.5 pb-2.5 pt-3 text-base text-neutral-900 outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-100 sm:text-sm"
+      />
+      <label
+        htmlFor={id}
+        className={`pointer-events-none absolute left-3 origin-left rounded bg-white px-1 font-semibold text-neutral-400 transition-all duration-200 ease-out
+          peer-focus:top-0 peer-focus:-translate-y-1/2 peer-focus:text-[11px] peer-focus:text-blue-600
+          peer-[:not(:placeholder-shown)]:top-0 peer-[:not(:placeholder-shown)]:-translate-y-1/2 peer-[:not(:placeholder-shown)]:text-[11px]
+          ${
+            alwaysFloat
+              ? "top-0 -translate-y-1/2 text-[11px]"
+              : "top-1/2 -translate-y-1/2 text-sm"
+          }`}
+      >
+        {label}
+      </label>
+    </div>
   );
 }
 
-// ─── Booking drawer: everything up to Paystack on one screen ────────────────
+// ─── Booking drawer ──────────────────────────────────────────────────────────
 
-export default function BookingDrawer({ tour, onClose }) {
+export default function BookingDrawer({ tour, onClose, embedded = false }) {
   const minPeople = tour?.minPeople ?? 1;
   const childFriendly = tour?.childFriendly !== false;
+  const daysInAdvance = Math.max(Number(tour?.daysInAdvance) || 0, 0);
+  const minDate = addDaysISO(daysInAdvance);
   const supportedCurrencies =
     tour.supportedCurrencies?.length > 0
       ? tour.supportedCurrencies
       : ["ZAR", "USD", "EUR", "GBP"];
 
-  // Currency comes from the same selector as the Tours page (shared context).
-  // If the tour doesn't support the chosen currency, price in ZAR instead.
+  const tourDescription = String(
+    tour?.description || tour?.summary || tour?.shortDescription || "",
+  ).trim();
+  const detailsHref = tour?.detailsPath || `/tours/${getTourSlug(tour)}`;
+
   const currencyCtx = useCurrency();
   const chosenCurrency = getContextCurrency(currencyCtx);
   const currency = supportedCurrencies.includes(chosenCurrency)
@@ -246,21 +271,27 @@ export default function BookingDrawer({ tour, onClose }) {
   );
   const patch = (p) => setFormData((prev) => ({ ...prev, ...p }));
 
-  const [activeBrush, setActiveBrush] = useState("adult");
+  // ── Private tour (price on request) ───────────────────────────────
+  const privateRequested = !!formData.selectedExtras?.[PRIVATE_TOUR_EXTRA_KEY];
 
-  // Section editors (same behaviour as the Booking page)
-  const [travellerSnapshot, setTravellerSnapshot] = useState(null);
-  const [groupSnapshot, setGroupSnapshot] = useState(null);
-  const [showTravellerEditor, setShowTravellerEditor] = useState(true);
-  const [showGroupEditor, setShowGroupEditor] = useState(true);
+  // The private flag has no price, so keep it out of the pricing engine and
+  // the price-verification request.
+  const engineExtras = useMemo(() => {
+    const { [PRIVATE_TOUR_EXTRA_KEY]: _ignored, ...rest } =
+      formData.selectedExtras || {};
+    return rest;
+  }, [formData.selectedExtras]);
+
+  const [quoteSent, setQuoteSent] = useState(false);
+  const [quoteRef, setQuoteRef] = useState("");
 
   // Pickup / map
   const [mapCenter, setMapCenter] = useState(DEFAULT_CENTER);
   const [markerPosition, setMarkerPosition] = useState(null);
-  const [pendingPickup, setPendingPickup] = useState(null);
   const [locationLoading, setLocationLoading] = useState(false);
   const [locationError, setLocationError] = useState("");
-  const [showPickupPicker, setShowPickupPicker] = useState(true);
+  // The map stays hidden until the user searches an address and a result is found
+  const [mapRevealed, setMapRevealed] = useState(false);
   const pickupFeedbackRef = useRef(null);
 
   // Price verification + payment
@@ -275,8 +306,35 @@ export default function BookingDrawer({ tour, onClose }) {
   const scrollRef = useRef(null);
   const heroRef = useRef(null);
 
-  // Lock page scroll while the drawer is open
+  // Un-tick private → clear any "request sent" state
   useEffect(() => {
+    if (!privateRequested) setQuoteSent(false);
+  }, [privateRequested]);
+
+  // FIX: clear any stale error banner when the private flag flips.
+  // Without this, an earlier "Please wait for the price to be verified."
+  // banner survives the toggle and looks like the button is stuck.
+  useEffect(() => {
+    setPayError("");
+  }, [privateRequested]);
+
+  // One-shot checkout-button flourish when Private tour is switched on
+  const [btnBurst, setBtnBurst] = useState(0);
+  const [btnPlaying, setBtnPlaying] = useState(false);
+  useEffect(() => {
+    if (!privateRequested) {
+      setBtnPlaying(false);
+      return undefined;
+    }
+    setBtnBurst((n) => n + 1);
+    setBtnPlaying(true);
+    const t = setTimeout(() => setBtnPlaying(false), 1000);
+    return () => clearTimeout(t);
+  }, [privateRequested]);
+
+  // Lock page scroll while the standalone drawer is open
+  useEffect(() => {
+    if (embedded) return undefined;
     const html = document.documentElement.style.overflow;
     const body = document.body.style.overflow;
     document.documentElement.style.overflow = "hidden";
@@ -290,12 +348,9 @@ export default function BookingDrawer({ tour, onClose }) {
       window.lenis?.start?.();
       window.removeEventListener("keydown", onKey);
     };
-  }, [onClose, paying]);
+  }, [onClose, paying, embedded]);
 
-  // Scroll-linked header: the hero (image + title) lives inside the scroll
-  // area so it scrolls away natively, and a compact sticky bar takes over.
-  // --p (0 → 1) is written straight to the DOM in a rAF, and only drives
-  // opacity / transform, so nothing re-renders or re-lays-out while scrolling.
+  // Scroll-linked header
   useEffect(() => {
     const el = scrollRef.current;
     const hero = heroRef.current;
@@ -319,7 +374,10 @@ export default function BookingDrawer({ tour, onClose }) {
 
     measure();
     el.addEventListener("scroll", onScroll, { passive: true });
-    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
+    const ro =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(measure)
+        : null;
     ro?.observe(hero);
     return () => {
       el.removeEventListener("scroll", onScroll);
@@ -364,109 +422,55 @@ export default function BookingDrawer({ tour, onClose }) {
       return;
     }
 
-    const band =
-      activeBrush === "adult" || (activeBrush && childFriendly)
-        ? activeBrush
-        : "adult";
-
     setFormData((prev) => {
       const p = prev.seatAssignments || Array(MAX_GUESTS).fill(null);
       const next = [...p];
-      next[seatIndex] = band;
+      next[seatIndex] = "adult";
       return syncSeatDerived(prev, next);
     });
   };
 
-  const handleBrushToggle = (bandKey) => {
-    if (bandKey !== "adult" && !childFriendly) return;
-    setActiveBrush((prev) => (prev === bandKey ? null : bandKey));
+  const handleBandChange = (bandKey, delta) => {
+    setFormData((prev) => {
+      const p = [...(prev.seatAssignments || Array(MAX_GUESTS).fill(null))];
+      if (delta > 0) {
+        const i = p.findIndex((a) => !a);
+        if (i === -1) return prev;
+        p[i] = bandKey;
+      } else {
+        const i = p.lastIndexOf(bandKey);
+        if (i === -1) return prev;
+        p[i] = null;
+      }
+      return syncSeatDerived(prev, p);
+    });
   };
 
   const handleResetSeats = () => {
     setFormData((prev) => syncSeatDerived(prev, startingSeats(minPeople)));
-    setActiveBrush("adult");
   };
 
-  useEffect(() => {
-    if (!childFriendly && activeBrush && activeBrush !== "adult") {
-      setActiveBrush("adult");
-    }
-  }, [childFriendly, activeBrush]);
-
-  const openGroupEditor = () => {
-    setGroupSnapshot({
-      seatAssignments: [...(formData.seatAssignments || [])],
-      adults: formData.adults,
-      children: formData.children,
-      childAges: [...(formData.childAges || [])],
-      participants: formData.participants,
-      participantEmails: [...(formData.participantEmails || [])],
-      ccParticipants: formData.ccParticipants,
-    });
-    setShowGroupEditor(true);
-  };
-
-  const cancelGroupEdit = () => {
-    if (groupSnapshot) setFormData((prev) => ({ ...prev, ...groupSnapshot }));
-    setGroupSnapshot(null);
-    setShowGroupEditor(false);
-  };
-
-  const confirmGroup = () => {
-    setGroupSnapshot(null);
-    setShowGroupEditor(false);
-  };
-
-  // ── Traveller handlers ────────────────────────────────────────────
   const handleChange = (e) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
-  };
-
-  const handleTravellerEdit = () => {
-    setTravellerSnapshot({
-      fullName: formData.fullName,
-      mobile: formData.mobile,
-      email: formData.email,
-      date: formData.date,
-    });
-    setShowTravellerEditor(true);
-  };
-
-  const handleTravellerSave = () => {
-    setTravellerSnapshot(null);
-    setShowTravellerEditor(false);
-  };
-
-  const handleTravellerCancel = () => {
-    if (travellerSnapshot) {
-      setFormData((prev) => ({ ...prev, ...travellerSnapshot }));
-    }
-    setTravellerSnapshot(null);
-    setShowTravellerEditor(false);
-  };
-
-  const handleResetTraveller = () => {
-    setFormData((prev) => ({
-      ...prev,
-      fullName: "",
-      mobile: "",
-      email: "",
-      date: "",
-    }));
   };
 
   // ── Completion flags ──────────────────────────────────────────────
   const contactDetailsComplete = Boolean(
     formData.fullName.trim() && formData.mobile.trim() && formData.email.trim(),
   );
-  const dateDetailsComplete = Boolean(formData.date);
-  const travellerDetailsComplete =
-    contactDetailsComplete && dateDetailsComplete;
+  const dateDetailsComplete = Boolean(
+    formData.date && formData.date >= minDate,
+  );
   const pickupDetailsComplete = Boolean(formData.pickupCoords);
   const optionsOk =
     !(Array.isArray(tour.options) && tour.options.length > 0) ||
     Boolean(formData.selectedOption);
+  const detailsReady =
+    contactDetailsComplete &&
+    dateDetailsComplete &&
+    pickupDetailsComplete &&
+    optionsOk;
 
   // ── Pricing (single source of truth: pricingEngine) ───────────────
   const pricing = useMemo(
@@ -477,7 +481,7 @@ export default function BookingDrawer({ tour, onClose }) {
         adultCount,
         currency,
         selectedOption: formData.selectedOption,
-        selectedExtras: formData.selectedExtras || {},
+        selectedExtras: engineExtras,
         formData,
         kidsActivities: KIDS_ACTIVITIES,
       }),
@@ -488,20 +492,27 @@ export default function BookingDrawer({ tour, onClose }) {
       adultCount,
       currency,
       formData.selectedOption,
-      JSON.stringify(formData.selectedExtras),
+      JSON.stringify(engineExtras),
       formData.isPrivate,
       formData.isCustom,
       formData.selectedKidsActivity,
     ],
   );
 
-  const totalAmountLabel = formatMoney(pricing.finalTotal, currency);
-  const totalMinorUnit = toMinorUnit(pricing.finalTotal, currency);
+  // Private tour overrides the price: label says "On request", amount is 0.
+  const totalAmountLabel = privateRequested
+    ? "On request"
+    : formatMoney(pricing.finalTotal, currency);
+  const totalMinorUnit = privateRequested
+    ? 0
+    : toMinorUnit(pricing.finalTotal, currency);
+  const zeroIfPrivate = (v) => (privateRequested ? 0 : v);
 
-  // ── Pre-flight price verification (same contract as Booking.jsx) ──
+  // ── Pre-flight price verification (skipped for private tours) ─────
   useEffect(() => {
-    if (pricing.isCustomQuote) {
+    if (pricing.isCustomQuote || privateRequested) {
       setVerifyStatus("idle");
+      setVerifyError("");
       setVerifiedToken(null);
       return;
     }
@@ -537,7 +548,7 @@ export default function BookingDrawer({ tour, onClose }) {
             childAges,
             currency,
             selectedOption: formData.selectedOption,
-            selectedExtras: formData.selectedExtras || {},
+            selectedExtras: engineExtras,
             isPrivate: formData.isPrivate,
             isCustom: formData.isCustom,
             selectedKidsActivity: formData.selectedKidsActivity,
@@ -596,7 +607,7 @@ export default function BookingDrawer({ tour, onClose }) {
     JSON.stringify(childAges),
     currency,
     formData.selectedOption,
-    JSON.stringify(formData.selectedExtras),
+    JSON.stringify(engineExtras),
     formData.isPrivate,
     formData.isCustom,
     formData.selectedKidsActivity,
@@ -605,15 +616,14 @@ export default function BookingDrawer({ tour, onClose }) {
     pickupDetailsComplete,
     pricing.isCustomQuote,
     pricing.hasOptions,
+    privateRequested,
     verifyRetry,
   ]);
 
-  // ── Pickup handlers (same as Booking.jsx) ─────────────────────────
+  // ── Pickup handlers ────────────────────────────────────────────────
   const handlePickupInputChange = (e) => {
     const { value } = e.target;
-    setPendingPickup(null);
     setMarkerPosition(null);
-    setShowPickupPicker(true);
     setFormData((prev) => ({
       ...prev,
       pickupLocation: value,
@@ -621,37 +631,34 @@ export default function BookingDrawer({ tour, onClose }) {
     }));
   };
 
-  const handleConfirmPickupLocation = () => {
-    if (!pendingPickup?.coords) return;
+  const applyPickup = (coords, location) => {
+    setMarkerPosition(coords);
+    setMapCenter(coords);
     setFormData((prev) => ({
       ...prev,
-      pickupLocation: pendingPickup.location,
-      pickupCoords: pendingPickup.coords,
+      pickupLocation: location,
+      pickupCoords: coords,
     }));
-    setPendingPickup(null);
-    setShowPickupPicker(false);
   };
 
   const handleMapPick = async (coords) => {
-    setMarkerPosition(coords);
-    setMapCenter(coords);
     setLocationError("");
+    applyPickup(coords, `${coords.lat.toFixed(6)}, ${coords.lng.toFixed(6)}`);
     try {
       const res = await fetch(
         `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${coords.lat}&lon=${coords.lng}`,
       );
       const data = await res.json();
-      setPendingPickup({
-        location:
-          data?.display_name ||
-          `${coords.lat.toFixed(6)}, ${coords.lng.toFixed(6)}`,
-        coords,
-      });
+      if (data?.display_name) {
+        setFormData((prev) =>
+          prev.pickupCoords?.lat === coords.lat &&
+          prev.pickupCoords?.lng === coords.lng
+            ? { ...prev, pickupLocation: data.display_name }
+            : prev,
+        );
+      }
     } catch {
-      setPendingPickup({
-        location: `${coords.lat.toFixed(6)}, ${coords.lng.toFixed(6)}`,
-        coords,
-      });
+      /* keep the coordinate label */
     }
   };
 
@@ -674,13 +681,12 @@ export default function BookingDrawer({ tour, onClose }) {
         return;
       }
       const result = data[0];
-      const coords = { lat: Number(result.lat), lng: Number(result.lon) };
-      setMarkerPosition(coords);
-      setMapCenter(coords);
-      setPendingPickup({
-        location: result.display_name || formData.pickupLocation,
-        coords,
-      });
+      applyPickup(
+        { lat: Number(result.lat), lng: Number(result.lon) },
+        result.display_name || formData.pickupLocation,
+      );
+      // Reveal the map (it slides open, then flies to the found location)
+      setMapRevealed(true);
     } catch {
       setLocationError("Could not find that address.");
     } finally {
@@ -688,36 +694,29 @@ export default function BookingDrawer({ tour, onClose }) {
     }
   };
 
-  const handlePickupReset = () => {
-    setPendingPickup(null);
-    setMarkerPosition(null);
-    setFormData((prev) => ({
-      ...prev,
-      pickupLocation: "",
-      pickupCoords: null,
-    }));
-    setLocationError("");
-  };
-
-  const handlePickupChange = () => {
-    setPendingPickup(null);
-    setMarkerPosition(null);
-    setShowPickupPicker(true);
-    setFormData((prev) => ({
-      ...prev,
-      pickupLocation: "",
-      pickupCoords: null,
-    }));
-  };
-
-  // ── Pay: straight to Paystack, no /checkout page ──────────────────
+  // ── Pay (or, for a private tour, request a quote) ─────────────────
   const handlePay = async (e) => {
     e?.preventDefault();
-    if (paying) return;
+    if (paying || quoteSent) return;
     setPayError("");
 
-    if (!contactDetailsComplete || !dateDetailsComplete) {
-      setPayError("Please add your name, mobile, email and a tour date.");
+    // Read the flag at click time so a stale closure can't send a private
+    // request down the paid path.
+    const isPrivateNow = !!formData.selectedExtras?.[PRIVATE_TOUR_EXTRA_KEY];
+
+    // ── Shared validation (private + paid) ──
+    if (!contactDetailsComplete) {
+      setPayError("Please add your name, mobile and email.");
+      return;
+    }
+    if (!formData.date) {
+      setPayError("Please choose a tour date.");
+      return;
+    }
+    if (!dateDetailsComplete) {
+      setPayError(
+        `This tour needs ${daysInAdvance} day${daysInAdvance === 1 ? "" : "s"} notice. Earliest date is ${minDate}.`,
+      );
       return;
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email.trim())) {
@@ -725,59 +724,68 @@ export default function BookingDrawer({ tour, onClose }) {
       return;
     }
     if (!pickupDetailsComplete) {
-      setPayError("Please confirm your pickup point on the map.");
+      setPayError(
+        "Please set your pickup point (search an address or tap the map).",
+      );
       return;
     }
     if (!optionsOk) {
       setPayError("Please choose a tour option.");
       return;
     }
-    if (pricing.isCustomQuote) {
-      setPayError(
-        "This group size needs a custom quote. Please contact us to book.",
-      );
-      return;
-    }
-    if (verifyStatus === "failed") {
-      setVerifyRetry((n) => n + 1);
-      return;
-    }
-    if (verifyStatus !== "verified") {
-      setPayError("Please wait for the price to be verified.");
-      return;
-    }
-    if (!Number.isFinite(totalMinorUnit) || totalMinorUnit < 1) {
-      setPayError("Invalid total amount. Please check your booking.");
-      return;
+
+    // ── Paid-only checks. Private tours never reach these. ──
+    if (!isPrivateNow) {
+      if (pricing.isCustomQuote) {
+        setPayError(
+          "This group size needs a custom quote. Please contact us to book.",
+        );
+        return;
+      }
+      if (verifyStatus === "failed") {
+        setVerifyRetry((n) => n + 1);
+        return;
+      }
+      if (verifyStatus !== "verified") {
+        setPayError("Please wait for the price to be verified.");
+        return;
+      }
+      if (!Number.isFinite(totalMinorUnit) || totalMinorUnit < 1) {
+        setPayError("Invalid total amount. Please check your booking.");
+        return;
+      }
     }
 
     setPaying(true);
 
     try {
-      // Per-person display prices (for the confirmation email / success page)
+      // ── Build payloads ──
       const find = (prefix) =>
         tour.pricing?.find((p) => p.category?.toLowerCase().startsWith(prefix));
       const optionObj = tour.options?.find(
         (o) => o.id === formData.selectedOption,
       );
+
       let adultBase =
         Number((find("adult") || tour.pricing?.[0])?.pricePerPerson) || 0;
       if (optionObj && typeof optionObj.pricePerPerson === "number") {
         adultBase = optionObj.pricePerPerson;
       }
-      const adultPrice = convertPrice(adultBase, currency);
-      const teenPrice = convertPrice(
-        Number(find("teen")?.pricePerPerson) || 0,
-        currency,
+
+      const zero = (v) => (isPrivateNow ? 0 : v);
+      const adultPrice = zero(convertPrice(adultBase, currency));
+      const teenPrice = zero(
+        convertPrice(Number(find("teen")?.pricePerPerson) || 0, currency),
       );
-      const childPrice = convertPrice(
-        Number(find("child")?.pricePerPerson) || 0,
-        currency,
+      const childPrice = zero(
+        convertPrice(Number(find("child")?.pricePerPerson) || 0, currency),
       );
-      const toddlerPrice = convertPrice(
-        Number(find("toddler")?.pricePerPerson) || 0,
-        currency,
+      const toddlerPrice = zero(
+        convertPrice(Number(find("toddler")?.pricePerPerson) || 0, currency),
       );
+
+      const finalMinor = isPrivateNow ? 0 : totalMinorUnit;
+      const finalLabel = isPrivateNow ? "On request" : totalAmountLabel;
 
       const pickupTimeLabel = getPickupTime(tour);
       const checkoutStops = getCheckoutStops(tour);
@@ -798,19 +806,21 @@ export default function BookingDrawer({ tour, onClose }) {
         childPrice,
         toddlerPrice,
         participants: participantCount,
-        subtotalBeforeDiscount: pricing.originalSubtotal,
-        groupDiscountPercent: pricing.groupDiscountPercent,
-        groupDiscountAmount: pricing.groupDiscountAmount,
-        discountedTourSubtotal: pricing.discountedSubtotal,
-        extrasTotal: pricing.extrasTotal,
-        kidsActivityFee: pricing.kidsActivityTotal,
-        isPrivate: formData.isPrivate,
-        privateFee: pricing.privateFee,
+        subtotalBeforeDiscount: zero(pricing.originalSubtotal),
+        groupDiscountPercent: zero(pricing.groupDiscountPercent),
+        groupDiscountAmount: zero(pricing.groupDiscountAmount),
+        discountedTourSubtotal: zero(pricing.discountedSubtotal),
+        extrasTotal: zero(pricing.extrasTotal),
+        kidsActivityFee: zero(pricing.kidsActivityTotal),
+        isPrivate: formData.isPrivate || isPrivateNow,
+        privateFee: zero(pricing.privateFee),
         isCustom: formData.isCustom,
-        customFee: pricing.customFee,
-        totalPrice: pricing.finalTotal,
-        totalMinorUnit,
-        totalAmountLabel,
+        customFee: zero(pricing.customFee),
+        totalPrice: zero(pricing.finalTotal),
+        totalMinorUnit: finalMinor,
+        totalAmountLabel: finalLabel,
+        privateTourRequested: isPrivateNow,
+        priceOnRequest: isPrivateNow,
       };
 
       const bookingDetails = {
@@ -831,19 +841,19 @@ export default function BookingDrawer({ tour, onClose }) {
         pickupLocation: formData.pickupLocation,
         pickupCoords: formData.pickupCoords,
         pickupTimeLabel,
-        isPrivate: formData.isPrivate,
+        isPrivate: formData.isPrivate || isPrivateNow,
         isCustom: formData.isCustom,
         selectedOption: formData.selectedOption,
         selectedExtras: formData.selectedExtras || {},
         selectedKidsActivity: formData.selectedKidsActivity,
-        kidsActivityFee: pricing.kidsActivityTotal,
+        kidsActivityFee: zero(pricing.kidsActivityTotal),
         customerNotes: notes,
         pricingOptions: {
           ...pricingSummary,
-          privateFee: pricing.privateFee,
-          customFee: pricing.customFee,
-          subtotalBeforeGroupDiscount: pricing.originalSubtotal,
-          estimatedTotal: pricing.finalTotal,
+          privateFee: zero(pricing.privateFee),
+          customFee: zero(pricing.customFee),
+          subtotalBeforeGroupDiscount: zero(pricing.originalSubtotal),
+          estimatedTotal: zero(pricing.finalTotal),
         },
       };
 
@@ -872,7 +882,7 @@ export default function BookingDrawer({ tour, onClose }) {
         pickupLocation: bookingDetails.pickupLocation || "Not provided",
         pickupCoords: bookingDetails.pickupCoords || null,
         selectedCurrency: currency,
-        totalAmount: totalAmountLabel,
+        totalAmount: finalLabel,
         policyAcknowledgement: {
           customerBooksOwnGroup: true,
           participantsMustMatchOwnParty: true,
@@ -881,6 +891,53 @@ export default function BookingDrawer({ tour, onClose }) {
         },
       };
 
+      // ════════════════════════════════════════════════════════════
+      // PRIVATE TOUR: quote request only. No verify, no Paystack.
+      // ════════════════════════════════════════════════════════════
+      if (isPrivateNow) {
+        const res = await fetch(QUOTE_API_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            ...emailPayload,
+            requestType: "private-tour-quote",
+            privateTourRequested: true,
+            priceOnRequest: true,
+            amount: 0,
+            totalPrice: 0,
+            totalMinorUnit: 0,
+            bookingDetails,
+          }),
+        });
+
+        const raw = await res.text();
+        let data = null;
+        try {
+          data = JSON.parse(raw);
+        } catch {
+          data = null;
+        }
+
+        if (!res.ok || (data && data.error)) {
+          throw new Error(
+            data?.error || `Could not send your request (HTTP ${res.status}).`,
+          );
+        }
+        if (!data) {
+          throw new Error(
+            `The quote API (${QUOTE_API_URL}) isn't reachable. Check your backend route.`,
+          );
+        }
+
+        setQuoteRef(bookingReference);
+        setQuoteSent(true);
+        setPaying(false);
+        return;
+      }
+
+      // ════════════════════════════════════════════════════════════
+      // PAID BOOKING: Paystack
+      // ════════════════════════════════════════════════════════════
       const snapshot = {
         tour,
         bookingDetails,
@@ -902,7 +959,7 @@ export default function BookingDrawer({ tour, onClose }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           email: bookingDetails.email,
-          amount: totalMinorUnit, // ignored by the server when a valid priceToken is sent
+          amount: totalMinorUnit,
           currency,
           bookingReference,
           callbackUrl: `${window.location.origin}/success`,
@@ -921,8 +978,6 @@ export default function BookingDrawer({ tour, onClose }) {
         }),
       });
 
-      // Read as text first: when no API is running (plain `vite` dev server)
-      // the request falls through to index.html and JSON parsing blows up.
       const raw = await res.text();
       let data = null;
       try {
@@ -958,182 +1013,341 @@ export default function BookingDrawer({ tour, onClose }) {
       await new Promise((r) => window.setTimeout(r, 350));
       window.location.href = data.authorization_url;
     } catch (err) {
-      console.error("Paystack checkout error:", err);
-      setPayError(err.message || "Could not start Paystack payment.");
+      console.error("Checkout error:", err);
+      setPayError(
+        err.message ||
+          (isPrivateNow
+            ? "Could not send your request."
+            : "Could not start Paystack payment."),
+      );
       setPaying(false);
     }
   };
 
-  const privateFeeLabel = formatMoney(pricing.privateFee || 0, currency);
-  const customFeeLabel = formatMoney(pricing.customFee || 0, currency);
+  const payLabel = privateRequested
+    ? paying
+      ? "Sending request…"
+      : "Request private tour quote"
+    : paying
+      ? "Redirecting to Paystack…"
+      : pricing.isCustomQuote
+        ? "Custom quote needed"
+        : verifyStatus === "pending"
+          ? "Verifying price…"
+          : verifyStatus === "failed"
+            ? "Retry price check"
+            : `Pay ${totalAmountLabel}`;
 
-  const payLabel = paying
-    ? "Redirecting to Paystack…"
-    : pricing.isCustomQuote
-      ? "Custom quote needed"
-      : verifyStatus === "pending"
-        ? "Verifying price…"
-        : verifyStatus === "failed"
-          ? "Retry price check"
-          : `Pay ${totalAmountLabel} with Paystack`;
+  const payDisabled = privateRequested
+    ? paying || quoteSent
+    : paying || verifyStatus === "pending" || pricing.isCustomQuote;
 
-  const payDisabled =
-    paying || verifyStatus === "pending" || pricing.isCustomQuote;
+  const hintClass = "px-1 text-[11px] leading-4 text-neutral-500";
 
-  return createPortal(
+  // ─── The drawer panel (shared by standalone + embedded) ───────────
+  const panel = (
     <div
-      className="tour-drawer-wrap fixed inset-0 z-[200] flex items-end justify-center bg-black/55 px-0 backdrop-blur-sm sm:px-4"
-      onClick={() => !paying && onClose()}
-      role="dialog"
-      aria-modal="true"
-      aria-label={`Book ${tour.title}`}
+      className={`relative flex ${
+        embedded
+          ? "h-full min-h-0 w-full"
+          : "h-full max-h-[52rem] w-full max-w-3xl"
+      }`}
+      style={
+        embedded
+          ? undefined
+          : { animation: "tourDrawerIn 0.3s cubic-bezier(0.16,1,0.3,1) both" }
+      }
+      onClick={(e) => e.stopPropagation()}
     >
-      {fadeOut && (
-        <div
-          className="fixed inset-0 z-[260] bg-white"
-          style={{ animation: "tourFadeToWhite 350ms ease-out forwards" }}
-          aria-hidden="true"
-        />
-      )}
-
-      {/* Wrapper does NOT clip, so the currency dropdown can open past the
-          panel's rounded/overflow-hidden edge. */}
       <div
-        className="relative flex h-full max-h-[52rem] w-full max-w-3xl"
-        style={{
-          animation: "tourDrawerIn 0.3s cubic-bezier(0.16,1,0.3,1) both",
-        }}
-        onClick={(e) => e.stopPropagation()}
+        className={`flex h-full min-h-0 w-full flex-col overflow-hidden bg-white ${
+          embedded ? "" : "shadow-2xl"
+        }`}
       >
-      <div className="flex h-full w-full flex-col overflow-hidden rounded-t-[2rem] bg-stone-50 shadow-2xl">
-        {/* Scroll area: sticky bar + hero (image & title) + form */}
         <div
           ref={scrollRef}
           data-lenis-prevent
-          className="flex-1 overflow-y-auto overscroll-contain"
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
           style={{ "--p": 0 }}
         >
-          {/* Sticky compact bar: always shows close + currency; the title and a
-              solid background fade in as the hero scrolls away. */}
-          <div className="sticky top-0 z-30 h-14">
+          <div className="sticky top-0 z-30 h-[4.5rem]">
             <div
               aria-hidden="true"
-              className="absolute inset-0 border-b border-black/5 bg-white/90 backdrop-blur-md"
-              style={{ opacity: "clamp(0, calc((var(--p) - 0.55) * 2.5), 1)" }}
+              className="absolute inset-0 bg-white/95 backdrop-blur-md"
+              style={{
+                opacity: embedded
+                  ? 1
+                  : "clamp(0, calc((var(--p) - 0.55) * 2.5), 1)",
+              }}
             />
-            {/* Left/right padding leaves room for the currency selector and close button */}
             <div className="relative flex h-full items-center pl-40 pr-16">
-              <p
-                className="min-w-0 truncate font-frank text-base font-bold text-neutral-950"
-                style={{
-                  opacity: "clamp(0, calc((var(--p) - 0.7) * 3.4), 1)",
-                  transform: "translate3d(0, calc((1 - var(--p)) * 6px), 0)",
-                }}
-              >
-                {tour.title}
-              </p>
+              {!embedded && (
+                <p
+                  className="bd-serif min-w-0 truncate text-base text-neutral-950 xl:text-lg"
+                  style={{
+                    opacity: "clamp(0, calc((var(--p) - 0.7) * 3.4), 1)",
+                    transform: "translate3d(0, calc((1 - var(--p)) * 6px), 0)",
+                  }}
+                >
+                  {tour.title}
+                </p>
+              )}
             </div>
           </div>
 
-          {/* Hero: slides up under the bar as you scroll */}
-          <div
-            ref={heroRef}
-            className="relative -mt-14 h-48 overflow-hidden bg-neutral-900 sm:h-56"
-          >
-            <img
-              src={resolveImage(tour.image)}
-              alt=""
-              className="absolute inset-0 h-full w-full object-cover will-change-transform"
-              style={{
-                transform: "translate3d(0, calc(var(--p) * 36px), 0) scale(1.12)",
-              }}
-              onError={(e) => {
-                e.currentTarget.src = "/images/content/random/1.webp";
-              }}
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/45 to-black/25" />
+          {!embedded && (
             <div
-              className="absolute inset-x-0 bottom-0 p-4 text-white will-change-transform sm:p-5"
-              style={{
-                opacity: "max(0, calc(1 - var(--p) * 1.6))",
-                transform: "translate3d(0, calc(var(--p) * -14px), 0)",
-              }}
+              ref={heroRef}
+              className="relative -mt-[4.5rem] h-52 overflow-hidden bg-neutral-900 sm:h-60"
             >
-              <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-white/70">
-                Book this tour
-              </p>
-              <h2 className="mt-1 font-frank text-2xl font-bold leading-tight sm:text-3xl">
-                {tour.title}
-              </h2>
-              <p className="mt-1 text-xs font-semibold text-white/75">
-                {[tour.duration, tour.location].filter(Boolean).join(" · ")}
-              </p>
+              <img
+                src={resolveImage(tour.image)}
+                alt=""
+                className="absolute inset-0 h-full w-full object-cover grayscale-[15%] will-change-transform"
+                style={{
+                  transform:
+                    "translate3d(0, calc(var(--p) * 36px), 0) scale(1.12)",
+                }}
+                onError={(e) => {
+                  e.currentTarget.src = "/images/content/random/1.webp";
+                }}
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-black/10 to-black/25" />
             </div>
-          </div>
-
-          <div className="space-y-4 p-3 sm:p-4">
-          {Array.isArray(tour.options) && tour.options.length > 0 && (
-            <TourOptions
-              tour={tour}
-              selectedOption={formData.selectedOption}
-              onOptionChange={(id) => patch({ selectedOption: id })}
-              currency={currency}
-            />
           )}
 
-          {/* Same sections as the Booking page */}
-          <form
-            id="booking-drawer-form"
-            onSubmit={(e) => e.preventDefault()}
-            className="grid min-w-0 grid-cols-1 gap-5"
-          >
-            <TravellerDetailsSection
-              formData={formData}
-              onChange={handleChange}
-              complete={travellerDetailsComplete}
-              isEditing={showTravellerEditor}
-              hasSnapshot={Boolean(travellerSnapshot)}
-              onRequestEdit={handleTravellerEdit}
-              onSaveEdit={handleTravellerSave}
-              onCancelEdit={handleTravellerCancel}
-              onResetTraveller={handleResetTraveller}
-            />
+          <div className="space-y-7 px-5 pb-6 pt-6 sm:px-7 xl:space-y-8 xl:px-9">
+            <header>
+              <div className="text-[10px] font-semibold uppercase tracking-[0.28em] text-neutral-500">
+                Book this tour
+              </div>
 
-            <GroupSizeSection
+              <h2 className="bd-serif mt-3 text-[2rem] leading-[1.02] tracking-tight text-neutral-950 sm:text-4xl xl:text-[2.6rem]">
+                {tour.title}
+              </h2>
+
+              {(tour.duration || tour.location) && (
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  {tour.duration && (
+                    <span className="inline-flex items-center rounded-full bg-[#EADBCB] px-3 py-1 text-[11px] font-semibold text-[#6B5240]">
+                      {tour.duration}
+                    </span>
+                  )}
+                  {tour.location && (
+                    <span className="inline-flex items-center rounded-full bg-[#EADBCB] px-3 py-1 text-[11px] font-semibold text-[#6B5240]">
+                      {tour.location}
+                    </span>
+                  )}
+                </div>
+              )}
+
+              <div className="mt-4">
+                {tourDescription && (
+                  <p className="bd-serif line-clamp-4 text-[15px] leading-relaxed text-neutral-700">
+                    {tourDescription}
+                  </p>
+                )}
+                <Link
+                  to={detailsHref}
+                  className={`inline-flex items-center gap-2 border border-black px-4 py-2.5 text-[10px] font-semibold uppercase tracking-[0.22em] text-black transition hover:bg-black hover:text-white ${
+                    tourDescription ? "mt-4" : ""
+                  }`}
+                >
+                  See full tour details
+                  <span aria-hidden="true">→</span>
+                </Link>
+              </div>
+            </header>
+
+            {Array.isArray(tour.options) && tour.options.length > 0 && (
+              <TourOptions
+                compact
+                tour={tour}
+                selectedOption={formData.selectedOption}
+                onOptionChange={(id) => patch({ selectedOption: id })}
+                currency={currency}
+              />
+            )}
+
+            <form
+              id="booking-drawer-form"
+              onSubmit={(e) => e.preventDefault()}
+              className="grid min-w-0 grid-cols-1 gap-4 xl:gap-5"
+            >
+              <div className="grid grid-cols-1 gap-3.5 pt-2 sm:grid-cols-2">
+                <FloatingField
+                  id="bd-name"
+                  name="fullName"
+                  label="Full name"
+                  type="text"
+                  autoComplete="name"
+                  value={formData.fullName}
+                  onChange={handleChange}
+                  className="sm:col-span-2"
+                />
+                <FloatingField
+                  id="bd-mobile"
+                  name="mobile"
+                  label="Mobile number"
+                  type="tel"
+                  inputMode="tel"
+                  autoComplete="tel"
+                  value={formData.mobile}
+                  onChange={handleChange}
+                />
+                <FloatingField
+                  id="bd-email"
+                  name="email"
+                  label="Email"
+                  type="email"
+                  inputMode="email"
+                  autoComplete="email"
+                  value={formData.email}
+                  onChange={handleChange}
+                />
+                <div className="sm:col-span-2">
+                  <FloatingField
+                    id="bd-date"
+                    name="date"
+                    label="Tour date"
+                    type="date"
+                    alwaysFloat
+                    min={minDate}
+                    value={formData.date}
+                    onChange={handleChange}
+                    aria-describedby="bd-date-hint"
+                  />
+                  <p
+                    id="bd-date-hint"
+                    className={`mt-1 ${hintClass} ${
+                      formData.date && !dateDetailsComplete
+                        ? "font-semibold text-red-600"
+                        : ""
+                    }`}
+                  >
+                    {daysInAdvance > 0
+                      ? `Book at least ${daysInAdvance} day${daysInAdvance === 1 ? "" : "s"} ahead: earliest date is ${minDate}.`
+                      : "Choose the day you'd like to go."}
+                  </p>
+                </div>
+              </div>
+
+              <GroupSizeSection
+                compact
+                tour={tour}
+                seatAssignments={formData.seatAssignments}
+                bandCounts={bandCounts}
+                participantCount={participantCount}
+                minPeople={minPeople}
+                maxGuests={MAX_GUESTS}
+                tourMaxPeople={tour?.maxPeople}
+                childFriendly={childFriendly}
+                hideVehicle={embedded}
+                isEditing
+                hasSnapshot={false}
+                onSeatTap={handleSeatTap}
+                onBandChange={handleBandChange}
+                onResetSeats={handleResetSeats}
+                onOpenEditor={() => {}}
+                onCancelEdit={() => {}}
+                onConfirm={() => {}}
+              />
+
+              <PickupLocationSection
+                compact
+                formData={formData}
+                onInputChange={handlePickupInputChange}
+                showPicker
+                showMap={mapRevealed}
+                pendingPickup={null}
+                markerPosition={markerPosition}
+                mapCenter={mapCenter}
+                locationLoading={locationLoading}
+                locationError={locationError}
+                onConfirm={() => {}}
+                onFind={handleFindAddress}
+                onMapPick={handleMapPick}
+                onReset={() => {}}
+                onChangeClick={() => {}}
+                pickupFeedbackRef={pickupFeedbackRef}
+              />
+            </form>
+
+            {formData.isCustom && (
+              <textarea
+                rows={3}
+                value={formData.notes}
+                onChange={(e) => patch({ notes: e.target.value })}
+                className="bd-serif w-full resize-none rounded-none border border-black/30 bg-white p-3 text-sm outline-none focus:border-black focus:ring-0"
+                placeholder="Custom route requests, pickup timing, accessibility needs, dietary restrictions…"
+              />
+            )}
+
+            <CheckoutSummary
               tour={tour}
-              seatAssignments={formData.seatAssignments}
-              activeBrush={activeBrush}
-              bandCounts={bandCounts}
-              participantCount={participantCount}
-              minPeople={minPeople}
-              maxGuests={MAX_GUESTS}
-              childFriendly={childFriendly}
-              isEditing={showGroupEditor}
-              hasSnapshot={Boolean(groupSnapshot)}
-              onSeatTap={handleSeatTap}
-              onBrushToggle={handleBrushToggle}
-              onResetSeats={handleResetSeats}
-              onOpenEditor={openGroupEditor}
-              onCancelEdit={cancelGroupEdit}
-              onConfirm={confirmGroup}
+              adultCount={adultCount}
+              childCount={children}
+              toddlerCount={toddlers}
+              currency={currency}
+              selectedOption={formData.selectedOption}
+              selectedExtras={formData.selectedExtras}
+              formData={formData}
+              contactDetailsComplete={contactDetailsComplete}
+              dateDetailsComplete={dateDetailsComplete}
+              pickupDetailsComplete={pickupDetailsComplete}
+              isEmbedded
+              stacked
+              hideSubmit
+              hideTotal
+              submitting={paying}
+              verifyStatus={verifyStatus}
+              verifyError={verifyError}
+              onExtrasChange={(extras) => patch({ selectedExtras: extras })}
             />
 
-            <PickupLocationSection
-              formData={formData}
-              onInputChange={handlePickupInputChange}
-              showPicker={showPickupPicker}
-              pendingPickup={pendingPickup}
-              markerPosition={markerPosition}
-              mapCenter={mapCenter}
-              locationLoading={locationLoading}
-              locationError={locationError}
-              onConfirm={handleConfirmPickupLocation}
-              onFind={handleFindAddress}
-              onMapPick={handleMapPick}
-              onReset={handlePickupReset}
-              onChangeClick={handlePickupChange}
-              pickupFeedbackRef={pickupFeedbackRef}
-            />
+            {!pricing.isCustomQuote &&
+              !privateRequested &&
+              verifyStatus !== "idle" && (
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className={`flex items-center justify-center gap-2 py-2 text-[10px] font-semibold uppercase tracking-[0.22em] ${
+                    verifyStatus === "failed"
+                      ? "text-red-700"
+                      : "text-neutral-700"
+                  }`}
+                >
+                  {verifyStatus === "pending" && (
+                    <>
+                      <span
+                        aria-hidden="true"
+                        className="h-3 w-3 animate-spin rounded-full border border-neutral-300 border-t-black"
+                      />
+                      <span>Verifying price</span>
+                    </>
+                  )}
+                  {verifyStatus === "verified" && (
+                    <>
+                      <span aria-hidden="true">✓</span>
+                      <span>Price verified</span>
+                    </>
+                  )}
+                  {verifyStatus === "failed" && (
+                    <>
+                      <span className="min-w-0 truncate normal-case tracking-normal">
+                        {verifyError || "Price verification failed"}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setVerifyRetry((n) => n + 1)}
+                        className="shrink-0 font-bold underline underline-offset-4"
+                      >
+                        Retry
+                      </button>
+                    </>
+                  )}
+                </div>
+              )}
 
             <KidsActivities
               childFriendly={tour.childFriendly === true}
@@ -1143,162 +1357,240 @@ export default function BookingDrawer({ tour, onClose }) {
               selectedActivity={formData.selectedKidsActivity}
               onActivityChange={(id) => patch({ selectedKidsActivity: id })}
             />
-          </form>
 
-          <div className="space-y-3">
-            {/* <div className="flex flex-col gap-3 sm:flex-row">
-              <ToggleCard
-                active={formData.isPrivate}
-                title="Private tour"
-                text="Book this as a private vehicle-based experience."
-                price={`+ ${privateFeeLabel}`}
-                onClick={() => patch({ isPrivate: !formData.isPrivate })}
-              />
-              <ToggleCard
-                active={formData.isCustom}
-                title="Custom trip"
-                text="Custom planning, route timing or special adjustments."
-                price={`+ ${customFeeLabel}`}
-                onClick={() => patch({ isCustom: !formData.isCustom })}
-              />
-            </div> */}
-
-            {formData.isCustom && (
-              <textarea
-                rows={3}
-                value={formData.notes}
-                onChange={(e) => patch({ notes: e.target.value })}
-                className="w-full resize-none rounded-2xl border border-neutral-200 bg-white p-3 text-sm outline-none focus:border-green-400 focus:ring-4 focus:ring-green-100"
-                placeholder="Custom route requests, pickup timing, accessibility needs, dietary restrictions…"
-              />
-            )}
-          </div>
-
-          {/* Checkout summary (pay button lives in the sticky bar below) */}
-          <CheckoutSummary
-            tour={tour}
-            adultCount={adultCount}
-            childCount={children}
-            toddlerCount={toddlers}
-            currency={currency}
-            selectedOption={formData.selectedOption}
-            selectedExtras={formData.selectedExtras}
-            formData={formData}
-            contactDetailsComplete={contactDetailsComplete}
-            dateDetailsComplete={dateDetailsComplete}
-            pickupDetailsComplete={pickupDetailsComplete}
-            isEmbedded
-            stacked
-            hideSubmit
-            submitting={paying}
-            verifyStatus={verifyStatus}
-            verifyError={verifyError}
-            onExtrasChange={(extras) => patch({ selectedExtras: extras })}
-          />
-
-          <p className="px-2 pb-2 text-center text-[11px] leading-5 text-neutral-500">
-            Cancellation within 24 hours of booking gets a full refund. 2–3 days
-            before the trip has a 20% penalty; within 24 hours there is no
-            refund.{" "}
-            <Link
-              to="/policies"
-              className="font-semibold text-blue-700 underline"
-            >
-              Read policies
-            </Link>
-            . Pickup and vehicle details are confirmed after payment.
-          </p>
+            <p className="bd-serif px-2 text-center text-[12px] italic leading-5 text-neutral-500">
+              Cancellation within 24 hours of booking gets a full refund. 2–3
+              days before the trip has a 20% penalty; within 24 hours there is
+              no refund.{" "}
+              <Link
+                to="/policies"
+                className="font-semibold not-italic text-black underline underline-offset-4"
+              >
+                Read policies
+              </Link>
+              . Pickup and vehicle details are confirmed after payment.
+            </p>
           </div>
         </div>
 
-        {/* Sticky pay bar */}
-        <div className="shrink-0 border-t border-black/5 bg-white p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-4">
-          {pricing.isCustomQuote && (
-            <p className="mb-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800">
-              This group size needs a custom quote. Email {CONTACT_EMAIL} or
-              call {CONTACT_NUMBER}.
-            </p>
-          )}
-          {payError && (
-            <p
-              className="mb-2 rounded-xl bg-red-500 px-3 py-2 text-sm text-white"
-              role="alert"
+        <div className="shrink-0 bg-white p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-7 sm:py-4 xl:px-9">
+          {quoteSent ? (
+            <div
+              role="status"
+              className="border border-black px-4 py-4 text-center"
             >
-              {payError}
-            </p>
-          )}
-          {currency !== chosenCurrency && (
-            <p className="mb-2 text-center text-[11px] font-semibold text-amber-700">
-              {chosenCurrency} isn’t available for this tour, so it’s priced in{" "}
-              {currency}.
-              {currency === "ZAR" && currencyCtx?.format
-                ? ` (about ${currencyCtx.format(pricing.finalTotal)})`
-                : ""}
-            </p>
-          )}
-          {!payError && !pricing.isCustomQuote && verifyStatus === "idle" && (
-            <p className="mb-2 text-center text-[11px] font-semibold text-neutral-400">
-              {!contactDetailsComplete || !dateDetailsComplete
-                ? "Add your details and date to continue."
-                : !pickupDetailsComplete
-                  ? "Confirm your pickup point to continue."
-                  : !optionsOk
-                    ? "Choose a tour option to continue."
+              <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-black">
+                Request sent
+              </p>
+              <p className="bd-serif mt-1.5 text-sm leading-relaxed text-neutral-700">
+                Thank you! We'll email a custom quote for your private tour to{" "}
+                {formData.email.trim()}. Nothing has been charged.
+                {quoteRef ? ` Reference: ${quoteRef}.` : ""}
+              </p>
+            </div>
+          ) : (
+            <>
+              {pricing.isCustomQuote && !privateRequested && (
+                <p className="mb-2 border border-black px-3 py-2 text-xs font-semibold text-black">
+                  This group size needs a custom quote. Email {CONTACT_EMAIL} or
+                  call {CONTACT_NUMBER}.
+                </p>
+              )}
+              {payError && (
+                <p
+                  className="mb-2 border border-red-600 px-3 py-2 text-xs font-semibold text-red-700"
+                  role="alert"
+                >
+                  {payError}
+                </p>
+              )}
+              {currency !== chosenCurrency && !privateRequested && (
+                <p className="bd-serif mb-2 text-center text-[11px] italic text-neutral-600">
+                  {chosenCurrency} isn’t available for this tour, so it’s priced
+                  in {currency}.
+                  {currency === "ZAR" && currencyCtx?.format
+                    ? ` (about ${currencyCtx.format(pricing.finalTotal)})`
                     : ""}
-            </p>
+                </p>
+              )}
+              {privateRequested && !payError && (
+                <p className="mb-2 text-center text-[10px] font-semibold uppercase tracking-[0.22em] text-neutral-700">
+                  Private tour · price on request · nothing charged now
+                </p>
+              )}
+              {!payError &&
+                !pricing.isCustomQuote &&
+                verifyStatus === "idle" &&
+                !privateRequested && (
+                  <p className="mb-2 text-center text-[10px] font-semibold uppercase tracking-[0.22em] text-neutral-400">
+                    {!contactDetailsComplete || !dateDetailsComplete
+                      ? "Add your details and date to continue"
+                      : !pickupDetailsComplete
+                        ? "Set your pickup point to continue"
+                        : !optionsOk
+                          ? "Choose a tour option to continue"
+                          : ""}
+                  </p>
+                )}
+              <button
+                type="button"
+                onClick={handlePay}
+                disabled={payDisabled}
+                className={`relative isolate flex w-full items-center justify-center gap-2 overflow-hidden rounded-none border px-6 py-4 text-[12px] font-semibold uppercase tracking-[0.28em] text-white transition-[color,background-color,border-color,filter] duration-500 disabled:cursor-not-allowed disabled:opacity-50 ${
+                  detailsReady
+                    ? "border-blue-600 bg-black hover:brightness-110"
+                    : "border-black bg-black hover:bg-white hover:text-black disabled:hover:bg-black disabled:hover:text-white"
+                }`}
+              >
+                <span
+                  aria-hidden="true"
+                  className={`absolute inset-0 -z-10 origin-left bg-blue-600 transition-transform duration-[900ms] ease-out ${
+                    detailsReady ? "scale-x-100" : "scale-x-0"
+                  }`}
+                />
+
+                {btnPlaying && privateRequested && (
+                  <>
+                    <span
+                      key={`flash-${btnBurst}`}
+                      aria-hidden="true"
+                      className="bd-pv-flash"
+                    />
+                    <span
+                      key={`ring-${btnBurst}`}
+                      aria-hidden="true"
+                      className="bd-pv-burst"
+                    />
+                    {PV_SPARKS.map((a) => (
+                      <span
+                        key={`${btnBurst}-${a}`}
+                        aria-hidden="true"
+                        className="bd-pv-spark"
+                        style={{ "--a": `${a}deg` }}
+                      />
+                    ))}
+                  </>
+                )}
+
+                <span className="relative">{payLabel}</span>
+              </button>
+            </>
           )}
-          <button
-            type="button"
-            onClick={handlePay}
-            disabled={payDisabled}
-            className="hero-gradient-bl flex w-full items-center justify-center gap-2 rounded-[1.25rem] px-6 py-4 font-frank text-lg font-black text-white shadow-[0_18px_42px_rgba(7,31,79,0.2)] transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0"
-          >
-            {payLabel}
-          </button>
-          <div className="mt-2 flex items-center justify-center gap-2">
-            <img
-              src="/icons/paystack-logo.svg"
-              alt="Paystack"
-              className="h-5"
-              loading="lazy"
-            />
-            <span className="text-[11px] font-semibold text-neutral-400">
-              Secure payment · your bank may ask for 3D Secure
-            </span>
-          </div>
+          {!privateRequested && (
+            <div className="mt-2.5 flex items-center justify-center gap-2">
+              <img
+                src="/icons/paystack-logo.svg"
+                alt="Paystack"
+                className="h-4 grayscale"
+                loading="lazy"
+              />
+              <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-neutral-400">
+                Secure payment · 3D Secure
+              </span>
+            </div>
+          )}
         </div>
       </div>
 
-      {/* Currency + close live outside the clipped panel. The selector sits on
-          the LEFT so its dropdown (which opens rightwards) stays on screen. */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 z-[45] flex h-14 items-center justify-between px-4">
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-[45] flex h-[4.5rem] items-center justify-between px-4 sm:px-5">
         <div className="pointer-events-auto">
           <CurrencySelector />
         </div>
-        <button
-          type="button"
-          onClick={onClose}
-          disabled={paying}
-          aria-label="Close booking"
-          className="pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-lg text-neutral-800 shadow ring-1 ring-black/10 transition hover:bg-white disabled:opacity-40"
-        >
-          ✕
-        </button>
+        {!embedded && (
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={paying}
+            aria-label="Close booking"
+            className="pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-lg text-neutral-800 shadow ring-1 ring-black/10 transition hover:bg-white disabled:opacity-40"
+          >
+            ✕
+          </button>
+        )}
       </div>
-      </div>
+    </div>
+  );
 
-      <style>{`
-        /* Keeps the drawer clear of the fixed navbar. Tweak these two values
-           to match your navbar height. */
-        .tour-drawer-wrap { padding-top: 5.5rem; }
-        @media (min-width: 640px) { .tour-drawer-wrap { padding-top: 9rem; } }
-        @media (min-width: 1024px) { .tour-drawer-wrap { padding-top: 9.5rem; } }
-        @keyframes tourDrawerIn {
-          from { opacity: 0; transform: translateY(40px); }
-          to { opacity: 1; transform: translateY(0); }
-        }
-        @keyframes tourFadeToWhite { from { opacity: 0; } to { opacity: 1; } }
-      `}</style>
+  const fadeOverlay = fadeOut ? (
+    <div
+      className="fixed inset-0 z-[260] bg-white"
+      style={{ animation: "tourFadeToWhite 350ms ease-out forwards" }}
+      aria-hidden="true"
+    />
+  ) : null;
+
+  const styles = (
+    <style>{`
+      .tour-drawer-wrap { padding-top: 5.5rem; }
+      @media (min-width: 640px) { .tour-drawer-wrap { padding-top: 9rem; } }
+      @media (min-width: 1024px) { .tour-drawer-wrap { padding-top: 9.5rem; } }
+      .bd-serif {
+        font-family: "Playfair Display", "Bodoni MT", Didot, "Times New Roman", Georgia, serif;
+        font-weight: 400;
+      }
+      @keyframes tourDrawerIn {
+        from { opacity: 0; transform: translateY(40px); }
+        to { opacity: 1; transform: translateY(0); }
+      }
+      @keyframes tourFadeToWhite { from { opacity: 0; } to { opacity: 1; } }
+
+      @keyframes pvFlash {
+        0%   { left: -60%; opacity: 0; }
+        20%  { opacity: 1; }
+        100% { left: 130%; opacity: 0; }
+      }
+      @keyframes pvBtnBurst {
+        0%   { transform: scale(0.2); opacity: 0.8; }
+        100% { transform: scale(16); opacity: 0; }
+      }
+      @keyframes pvBtnSpark {
+        0%   { transform: rotate(var(--a)) translateX(10px) scale(1); opacity: 1; }
+        100% { transform: rotate(var(--a)) translateX(80px) scale(0); opacity: 0; }
+      }
+      .bd-pv-flash {
+        position: absolute; top: 0; bottom: 0; left: -60%; width: 45%;
+        transform: skewX(-18deg); pointer-events: none;
+        background: linear-gradient(100deg, transparent, rgba(255,255,255,0.35), transparent);
+        animation: pvFlash 0.9s ease-out forwards;
+      }
+      .bd-pv-burst {
+        position: absolute; left: 50%; top: 50%; width: 24px; height: 24px; margin: -12px 0 0 -12px;
+        border-radius: 9999px; border: 2px solid rgba(147,197,253,0.9); pointer-events: none;
+        animation: pvBtnBurst 0.9s ease-out forwards;
+      }
+      .bd-pv-spark {
+        position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px;
+        border-radius: 9999px; background: #fde68a; pointer-events: none;
+        box-shadow: 0 0 6px 1px rgba(253,224,71,0.7);
+        animation: pvBtnSpark 0.8s cubic-bezier(0.2,0.8,0.2,1) forwards;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .bd-pv-flash, .bd-pv-burst, .bd-pv-spark { animation: none !important; }
+      }
+    `}</style>
+  );
+
+  if (embedded) {
+    return (
+      <div className="relative flex h-full min-h-0 w-full flex-1">
+        {fadeOverlay}
+        {panel}
+        {styles}
+      </div>
+    );
+  }
+
+  return createPortal(
+    <div
+      className="tour-drawer-wrap fixed inset-0 z-[200] flex items-end justify-center bg-black/55 px-0 backdrop-blur-sm sm:px-4"
+      onClick={() => !paying && onClose()}
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Book ${tour.title}`}
+    >
+      {fadeOverlay}
+      {panel}
+      {styles}
     </div>,
     document.body,
   );

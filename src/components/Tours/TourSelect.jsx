@@ -59,12 +59,7 @@ const getTourDescription = (tour) => {
 
 const getTourTagline = (tour) => {
   if (typeof tour === 'string') return ''
-  const raw =
-    tour?.tagline ||
-    tour?.subtitle ||
-    tour?.kicker ||
-    tour?.heroLine ||
-    ''
+  const raw = tour?.tagline || tour?.subtitle || tour?.kicker || tour?.heroLine || ''
   return stripHtml(raw)
 }
 
@@ -483,12 +478,8 @@ function TourSelect() {
   }
 
   // "See details" — route links are navigated WITHOUT closing the modal so
-  // the framer-motion page-transition curtain covers the still-open modal
-  // (the modal unmounts naturally when the old page exits). The button in
-  // DestinationModal shows a spinner while this navigation is in flight.
-  //
-  // Hash links resolve on the same page, so we DO close the modal before
-  // scrolling — otherwise the modal would block the target section.
+  // the page-transition curtain covers the still-open modal. Hash links
+  // resolve on the same page, so the modal is closed before scrolling.
   const handleSeeDetails = (tour) => {
     if (!tour?.link) return
 
@@ -754,7 +745,6 @@ function TourSelect() {
               >
                 {isDestinationModal ? (
                   <div className="flex min-w-0 items-center gap-2">
-
                     <div className="rounded-full bg-white/15 ring-1 ring-white/30 backdrop-blur-md">
                       <CurrencySelector />
                     </div>
@@ -764,7 +754,7 @@ function TourSelect() {
                         onClick={() => setHeaderMenuOpen((open) => !open)}
                         aria-haspopup="listbox"
                         aria-expanded={headerMenuOpen}
-                        className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3.5 py-2 font-mont text-xs font-bold text-white ring-1 ring-white/30 backdrop-blur-md transition-colors hover:bg-white/25 sm:text-sm"
+                        className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3.5 py-2 font-bitter text-xs font-bold text-white ring-1 ring-white/30 backdrop-blur-md transition-colors hover:bg-white/25 sm:text-sm"
                       >
                         <span className="capitalize">{filterType === 'all' ? 'All tours' : filterType}</span>
                         <svg
@@ -796,7 +786,7 @@ function TourSelect() {
                                     setFilterType(type)
                                     setHeaderMenuOpen(false)
                                   }}
-                                  className={`flex w-full items-center justify-between rounded-xl px-4 py-2.5 text-left font-mont text-sm font-semibold capitalize transition-colors ${
+                                  className={`flex w-full items-center justify-between rounded-xl px-4 py-2.5 text-left font-bitter text-sm font-semibold capitalize transition-colors ${
                                     active ? 'bg-sky-50 text-sky-700' : 'text-black/70 hover:bg-black/5'
                                   }`}
                                 >
@@ -813,10 +803,9 @@ function TourSelect() {
                         </ul>
                       )}
                     </div>
-
                   </div>
                 ) : (
-                  <span className="font-bitter text-sm font-black uppercase tracking-[0.12em] text-black/60">
+                  <span className="font-frank text-base font-bold text-black/70">
                     {MODAL_TITLES[activeModal]}
                   </span>
                 )}
@@ -857,7 +846,7 @@ function TourSelect() {
               {activeModal === 'date' && (
                 <div className="flex flex-col items-center gap-2 p-4 pb-6 sm:p-6 md:p-8">
                   {advanceNoticeLabel && (
-                    <p className="text-center font-mont text-xs font-semibold text-black/50">
+                    <p className="text-center font-bitter text-xs font-semibold text-black/50">
                       {advanceNoticeLabel}
                     </p>
                   )}
@@ -887,8 +876,8 @@ function TourSelect() {
                   <div className="grid gap-3">
                     <div className="flex items-center justify-between gap-4 rounded-2xl border border-black/8 bg-black/[0.02] px-4 py-3">
                       <div>
-                        <p className="font-bitter text-sm font-black uppercase tracking-[0.12em]">Adults</p>
-                        <p className="font-mont text-xs text-black/40">Ages 13+</p>
+                        <p className="font-frank text-base font-bold">Adults</p>
+                        <p className="font-bitter text-xs text-black/50">Ages 13+</p>
                       </div>
                       <div className="flex items-center gap-3">
                         <button
@@ -902,7 +891,7 @@ function TourSelect() {
                         >
                           −
                         </button>
-                        <span className="w-7 text-center font-mont text-base">{adults}</span>
+                        <span className="w-7 text-center font-bitter text-base font-semibold">{adults}</span>
                         <button
                           type="button"
                           onClick={() => {
@@ -919,18 +908,18 @@ function TourSelect() {
                     <div className="rounded-2xl border border-black/8 bg-black/[0.02] px-4 py-3">
                       <div className="flex items-center justify-between gap-4">
                         <div>
-                          <p className="font-bitter text-sm font-black uppercase tracking-[0.12em]">Children</p>
-                          <p className="font-mont text-xs text-black/40">
+                          <p className="font-frank text-base font-bold">Children</p>
+                          <p className="font-bitter text-xs text-black/50">
                             {isChildFriendly ? "Add each child's age" : 'Not available for this tour'}
                           </p>
                         </div>
-                        <span className="rounded-full bg-blue-50 px-2.5 py-1 font-mont text-[10px] font-black text-blue-700">
+                        <span className="rounded-full bg-blue-50 px-2.5 py-1 font-bitter text-xs font-bold text-blue-700">
                           {childAges.length}
                         </span>
                       </div>
 
                       {!isChildFriendly && (
-                        <div className="mt-3 flex items-center gap-2 rounded-lg border border-amber-200/80 bg-amber-50/70 px-3 py-2 font-mont text-xs text-amber-800">
+                        <div className="mt-3 flex items-center gap-2 rounded-lg border border-amber-200/80 bg-amber-50/70 px-3 py-2 font-bitter text-xs text-amber-800">
                           <span aria-hidden="true">⚠️</span>
                           <span>This tour isn&apos;t child-friendly, so children can&apos;t be added.</span>
                         </div>
@@ -940,7 +929,7 @@ function TourSelect() {
                         type="button"
                         disabled={!isChildFriendly}
                         onClick={addChild}
-                        className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-2.5 font-mont text-xs font-black uppercase tracking-[0.05em] text-blue-700 transition-all duration-200 hover:-translate-y-0.5 hover:border-blue-300 hover:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:translate-y-0"
+                        className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-2.5 font-bitter text-sm font-bold text-blue-700 transition-all duration-200 hover:-translate-y-0.5 hover:border-blue-300 hover:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:translate-y-0"
                       >
                         <span className="text-base leading-none">+</span> Add child
                       </button>
@@ -963,8 +952,8 @@ function TourSelect() {
                                   {icon}
                                 </div>
                                 <div className="min-w-0 flex-1">
-                                  <p className="font-mont text-xs font-black text-neutral-900">{category} {index + 1}</p>
-                                  <p className="font-mont text-[10px] text-neutral-400">{numericAge} yrs</p>
+                                  <p className="font-bitter text-sm font-bold text-neutral-900">{category} {index + 1}</p>
+                                  <p className="font-bitter text-xs text-neutral-500">{numericAge} yrs</p>
                                 </div>
                                 <div className="flex shrink-0 items-center rounded-lg border border-black/10 bg-white">
                                   <button
@@ -976,7 +965,7 @@ function TourSelect() {
                                   >
                                     −
                                   </button>
-                                  <div className="flex h-7 min-w-[34px] items-center justify-center border-x border-black/5 px-1 font-mont text-xs font-black text-neutral-950">
+                                  <div className="flex h-7 min-w-[34px] items-center justify-center border-x border-black/5 px-1 font-bitter text-xs font-bold text-neutral-950">
                                     {numericAge}
                                   </div>
                                   <button
@@ -1005,14 +994,14 @@ function TourSelect() {
                     </div>
                   </div>
 
-                  <div className="mt-4 rounded-2xl bg-green-50 px-4 py-3 font-mont text-xs text-green-800 ring-1 ring-green-200">
+                  <div className="mt-4 rounded-2xl bg-green-50 px-4 py-3 font-bitter text-sm text-green-800 ring-1 ring-green-200">
                     Total guests: <span className="font-bold">{participants}</span>
                   </div>
 
                   <button
                     type="button"
                     onClick={handleParticipantsConfirm}
-                    className="mt-4 w-full rounded-xl bg-black py-3 font-bitter text-sm font-black uppercase tracking-[0.12em] text-white transition-colors hover:bg-black/80"
+                    className="mt-4 w-full rounded-xl bg-black py-3 font-bitter text-sm font-bold text-white transition-colors hover:bg-black/80"
                   >
                     Confirm guests
                   </button>
@@ -1029,7 +1018,9 @@ function TourSelect() {
   // ---------------------------------------------------------------------------
   return (
     <>
-      <div className="relative mx-auto w-full max-w-5xl overflow-visible rounded-[26px] p-3 sm:rounded-[28px] sm:p-4">
+      {/* @container: the bar lays itself out by its OWN width (not the screen),
+          so it stays readable inside narrow columns such as the footer. */}
+      <div className="@container relative mx-auto w-full max-w-5xl overflow-visible rounded-[26px] p-3 sm:rounded-[28px] sm:p-4">
         {isMobileLayout ? (
           <div className="rounded-[22px] p-2">
             <button
@@ -1047,14 +1038,14 @@ function TourSelect() {
               </div>
 
               <div className="min-w-0 flex-1">
-                <div className="mb-1 flex items-center gap-1.5 font-bitter text-[11px] font-black uppercase tracking-[0.18em] text-black/35">
-                  <span className="h-1.5 w-1.5 rounded-full bg-green-300" />
+                <div className="mb-1 flex items-center gap-1.5 font-bitter text-xs font-semibold text-neutral-500">
+                  <span className="h-1.5 w-1.5 rounded-full bg-green-400" />
                   {currentCard.label}
                 </div>
-                <div ref={mobileValueTextRef} className="h-6 truncate font-frank text-xl font-black leading-tight text-[#020817]">
+                <div ref={mobileValueTextRef} className="truncate font-frank text-xl font-bold leading-tight text-[#020817]">
                   {currentCard.value}
                 </div>
-                <div ref={mobilePreviewTextRef} className="mt-1 line-clamp-2 h-6 font-mont text-sm text-black/45">
+                <div ref={mobilePreviewTextRef} className="mt-1 line-clamp-2 font-bitter text-sm leading-snug text-neutral-500">
                   {currentCard.preview}
                 </div>
               </div>
@@ -1065,14 +1056,14 @@ function TourSelect() {
                 type="button"
                 onClick={() => setMobileStep((prev) => Math.max(0, prev - 1))}
                 disabled={mobileStep === 0}
-                className="rounded-2xl border border-black/10 bg-white px-5 py-3 font-bitter text-sm font-black text-black/45 transition hover:bg-black/[0.03] disabled:cursor-not-allowed disabled:opacity-40"
+                className="min-h-11 rounded-2xl border border-black/10 bg-white px-6 font-bitter text-sm font-bold text-neutral-600 transition hover:bg-black/[0.03] disabled:cursor-not-allowed disabled:opacity-40"
               >
                 Back
               </button>
               <button
                 type="button"
                 onClick={handleMobileContinue}
-                className={`flex min-w-[9.5rem] items-center justify-center gap-2 rounded-2xl px-5 py-3 font-bitter text-sm font-black uppercase tracking-[0.08em] text-white transition ${canSearch && mobileStep >= 2 ? searchButtonClass(canSearch, searchAttempted) : 'bg-[#020817] shadow-[0_14px_30px_rgba(0,0,0,0.18)] hover:bg-black'}`}
+                className={`flex min-h-11 min-w-[9.5rem] items-center justify-center gap-2 rounded-2xl px-6 font-bitter text-sm font-bold text-white transition ${canSearch && mobileStep >= 2 ? searchButtonClass(canSearch, searchAttempted) : 'bg-[#020817] shadow-[0_14px_30px_rgba(0,0,0,0.18)] hover:bg-black'}`}
               >
                 <span>{canSearch && mobileStep >= 2 ? 'Search' : 'Continue'}</span>
                 <img
@@ -1085,7 +1076,7 @@ function TourSelect() {
             </div>
           </div>
         ) : (
-          <div className="grid max-w-full overflow-hidden rounded-[22px] border-4 border-blue-500 bg-white min-[700px]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_190px] min-[1100px]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_220px]">
+          <div className="grid max-w-full grid-cols-3 overflow-hidden rounded-[22px] border-4 border-blue-500 bg-white @3xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
             {cards.slice(0, 3).map((card, index) => (
               <button
                 key={card.key}
@@ -1094,19 +1085,20 @@ function TourSelect() {
                 }}
                 type="button"
                 onClick={card.onClick}
-                className="group flex min-w-0 items-center gap-3 border-b border-black/8 bg-white px-4 py-4 text-left transition-all duration-300 hover:bg-blue-50/35 sm:px-5 sm:py-5 min-[700px]:min-h-[92px] min-[700px]:border-b-0 min-[700px]:border-r min-[700px]:px-3 min-[900px]:px-5"
+                className="group flex min-w-0 items-center gap-3 border-r border-black/8 bg-white px-3 py-4 text-left transition-colors duration-300 hover:bg-blue-50/50 last:border-r-0 @xl:px-4 @3xl:px-5 @3xl:last:border-r"
               >
                 <div
-                  className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full transition-colors duration-300 group-hover:scale-105 ${card.complete ? 'bg-green-100 ring-1 ring-green-200' : 'bg-black/[0.04]'}`}
+                  className={`hidden h-11 w-11 shrink-0 items-center justify-center rounded-full transition-all duration-300 group-hover:scale-105 @xl:flex ${card.complete ? 'bg-green-100 ring-1 ring-green-200' : 'bg-black/[0.04]'}`}
                 >
-                  <img src={card.icon} className="h-6 w-auto" alt="" aria-hidden="true" />
+                  <img src={card.icon} className="h-5 w-auto" alt="" aria-hidden="true" />
                 </div>
                 <div className="min-w-0 flex-1">
+                  <div className="font-bitter text-xs font-medium text-neutral-500">{card.label}</div>
                   <div
                     ref={(el) => {
                       desktopValueRefs.current[index] = el
                     }}
-                    className="truncate font-frank text-base font-black text-black/75"
+                    className="mt-0.5 line-clamp-2 font-frank text-[15px] font-bold leading-tight text-neutral-900 @3xl:truncate @3xl:text-base"
                   >
                     {card.value}
                   </div>
@@ -1114,7 +1106,7 @@ function TourSelect() {
                     ref={(el) => {
                       desktopPreviewRefs.current[index] = el
                     }}
-                    className="mt-0.5 hidden truncate font-mont text-xs text-black/40 sm:block"
+                    className="mt-0.5 hidden truncate font-bitter text-xs text-neutral-400 @3xl:block"
                   >
                     {card.preview}
                   </div>
@@ -1122,14 +1114,14 @@ function TourSelect() {
               </button>
             ))}
 
-            <div className="min-w-0 bg-white p-3 sm:p-4 min-[700px]:p-3 min-[1100px]:p-4">
+            <div className="col-span-3 border-t border-black/8 bg-white p-3 @3xl:col-span-1 @3xl:border-t-0 @3xl:p-4">
               <button
                 type="button"
                 onClick={handleSearchClick}
-                className={`flex h-full min-h-[60px] w-full max-w-full items-center justify-center gap-2 rounded-full px-5 py-3 font-bitter text-base font-black uppercase tracking-[0.08em] text-white transition sm:text-lg ${searchButtonClass(canSearch, searchAttempted)}`}
+                className={`flex h-full min-h-[52px] w-full items-center justify-center gap-2 rounded-full px-8 font-bitter text-base font-bold text-white transition @3xl:min-h-[60px] ${searchButtonClass(canSearch, searchAttempted)}`}
               >
                 <span>Search</span>
-                <img src="./icons/go.png" className="h-5 w-auto sm:h-6" alt="" aria-hidden="true" />
+                <img src="./icons/go.png" className="h-5 w-auto" alt="" aria-hidden="true" />
               </button>
             </div>
           </div>
@@ -1151,8 +1143,8 @@ function TourSelect() {
                 </svg>
               </div>
               <div className="min-w-0">
-                <p className="font-bitter text-sm font-black text-red-700">Missing details</p>
-                <p className="truncate font-mont text-xs text-red-600/80">{searchError.message}</p>
+                <p className="font-frank text-sm font-bold text-red-700">Missing details</p>
+                <p className="truncate font-bitter text-xs text-red-600/80">{searchError.message}</p>
               </div>
             </div>
           </div>
