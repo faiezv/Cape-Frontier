@@ -44,10 +44,10 @@ const policies = [
   },
 
   {
-    id: "shared-vs-private-transfers",
-    eyebrow: "Shared vs Private Transfers",
-    title: "Shared vs Private Transfers",
-    summary: "Pickup times may vary depending on the type of transfer booked.",
+    id: "shared-vs-private-tours",
+    eyebrow: "Shared vs Private Tours",
+    title: "Shared vs Private Tours",
+    summary: "Pickup times may vary depending on the type of tour booked.",
     points: [
       "Shared tours may include multiple pickups.",
       "Pickup times can vary depending on traffic, route planning, and other guests.",
