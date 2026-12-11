@@ -29,7 +29,6 @@ const PRIVATE_TOUR_EXTRA_KEY = _PRIVATE_TOUR_EXTRA_KEY_IMPORT || "Private tour";
 
 const DEFAULT_CENTER = { lat: -33.9249, lng: 18.4241 };
 const PV_SPARKS = [0, 60, 120, 180, 240, 300];
-const BAR_HEIGHT = 72; // px, must match the sticky bar's h-[4.5rem]
 
 // Private tour requests are POSTed here (no payment). Change to match your API.
 const QUOTE_API_URL = "/api/quote-request";
@@ -223,7 +222,7 @@ function FloatingField({
 
 // ─── Booking drawer ──────────────────────────────────────────────────────────
 
-export default function BookingDrawer({ tour, onClose, embedded = false }) {
+export default function BookingDrawer({ tour, onClose, embedded = false, onPrevTour, onNextTour, tourPosition }) {
   const minPeople = tour?.minPeople ?? 1;
   const childFriendly = tour?.childFriendly !== false;
   const daysInAdvance = Math.max(Number(tour?.daysInAdvance) || 0, 0);
@@ -365,7 +364,7 @@ export default function BookingDrawer({ tour, onClose, embedded = false }) {
       el.style.setProperty("--p", p.toFixed(4));
     }
     function measure() {
-      range = Math.max(hero.offsetHeight - BAR_HEIGHT, 1);
+      range = Math.max(hero.offsetHeight, 1);
       update();
     }
     function onScroll() {
@@ -1070,35 +1069,10 @@ export default function BookingDrawer({ tour, onClose, embedded = false }) {
           className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
           style={{ "--p": 0 }}
         >
-          <div className="sticky top-0 z-30 h-[4.5rem]">
-            <div
-              aria-hidden="true"
-              className="absolute inset-0 bg-white/95 backdrop-blur-md"
-              style={{
-                opacity: embedded
-                  ? 1
-                  : "clamp(0, calc((var(--p) - 0.55) * 2.5), 1)",
-              }}
-            />
-            <div className="relative flex h-full items-center pl-40 pr-16">
-              {!embedded && (
-                <p
-                  className="bd-serif min-w-0 truncate text-base text-neutral-950 xl:text-lg"
-                  style={{
-                    opacity: "clamp(0, calc((var(--p) - 0.7) * 3.4), 1)",
-                    transform: "translate3d(0, calc((1 - var(--p)) * 6px), 0)",
-                  }}
-                >
-                  {tour.title}
-                </p>
-              )}
-            </div>
-          </div>
-
           {!embedded && (
             <div
               ref={heroRef}
-              className="relative -mt-[4.5rem] h-52 overflow-hidden bg-neutral-900 sm:h-60"
+              className="relative h-52 overflow-hidden bg-neutral-900 sm:h-60"
             >
               <img
                 src={resolveImage(tour.image)}
@@ -1116,25 +1090,28 @@ export default function BookingDrawer({ tour, onClose, embedded = false }) {
             </div>
           )}
 
-          <div className="space-y-7 px-5 pb-6 pt-6 sm:px-7 xl:space-y-8 xl:px-9">
-            <header>
-              <div className="text-[10px] font-semibold uppercase tracking-[0.28em] text-neutral-500">
-                Book this tour
+          <div className="space-y-5 bg-[#faf9f7] px-4 pb-6 pt-3 sm:px-6 xl:px-7">
+            <header key={tour.id ?? tour.title} className="bd-intro relative isolate overflow-hidden rounded-xl border border-neutral-200 bg-white p-5 sm:p-6">
+              <div aria-hidden="true" className="bd-rays pointer-events-none absolute inset-0 -z-10" />
+              <div aria-hidden="true" className="bd-sweep pointer-events-none absolute inset-x-0 top-0 h-px" />
+              <div className="bd-enter flex items-center gap-2 text-xs font-bold text-neutral-600">
+                <span className="grid h-8 w-8 place-items-center rounded-lg bg-blue-50 text-blue-600"><svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.6"><rect x="4" y="6" width="16" height="15" rx="2"/><path d="M8 3v6m8-6v6M4 11h16m4 5 2 2 4-4"/></svg></span>
+                <span>01 / Book your tour</span>
               </div>
 
-              <h2 className="bd-serif mt-3 text-[2rem] leading-[1.02] tracking-tight text-neutral-950 sm:text-4xl xl:text-[2.6rem]">
+              <h2 className="bd-enter mt-4 text-2xl font-bold leading-tight tracking-tight text-neutral-950 sm:text-3xl">
                 {tour.title}
               </h2>
 
               {(tour.duration || tour.location) && (
-                <div className="mt-3 flex flex-wrap items-center gap-2">
+                <div className="bd-enter mt-3 flex flex-wrap items-center gap-2">
                   {tour.duration && (
-                    <span className="inline-flex items-center rounded-full bg-[#EADBCB] px-3 py-1 text-[11px] font-semibold text-[#6B5240]">
+                    <span className="inline-flex items-center rounded-md border border-neutral-200 bg-[#faf9f7] px-2.5 py-1.5 text-xs font-semibold text-neutral-700">
                       {tour.duration}
                     </span>
                   )}
                   {tour.location && (
-                    <span className="inline-flex items-center rounded-full bg-[#EADBCB] px-3 py-1 text-[11px] font-semibold text-[#6B5240]">
+                    <span className="inline-flex items-center rounded-md border border-neutral-200 bg-[#faf9f7] px-2.5 py-1.5 text-xs font-semibold text-neutral-700">
                       {tour.location}
                     </span>
                   )}
@@ -1143,20 +1120,19 @@ export default function BookingDrawer({ tour, onClose, embedded = false }) {
 
               <div className="mt-4">
                 {tourDescription && (
-                  <p className="bd-serif line-clamp-4 text-[15px] leading-relaxed text-neutral-700">
+                  <p className="bd-enter line-clamp-4 text-sm leading-relaxed text-neutral-600">
                     {tourDescription}
                   </p>
                 )}
-                <Link
-                  to={detailsHref}
-                  className={`inline-flex items-center gap-2 border border-black px-4 py-2.5 text-[10px] font-semibold uppercase tracking-[0.22em] text-black transition hover:bg-black hover:text-white ${
-                    tourDescription ? "mt-4" : ""
-                  }`}
-                >
-                  See full tour details
-                  <span aria-hidden="true">→</span>
-                </Link>
               </div>
+              <Link
+                to={detailsHref}
+                className="group relative -mx-5 -mb-5 mt-5 flex items-center justify-center gap-2 overflow-hidden bg-blue-600 px-5 py-3.5 text-sm font-bold text-white transition-colors hover:bg-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-white sm:-mx-6 sm:-mb-6 sm:mt-6"
+              >
+                <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 w-1/3 -translate-x-full skew-x-[-20deg] bg-gradient-to-r from-transparent via-white/20 to-transparent transition-transform duration-700 group-hover:translate-x-[400%] motion-reduce:hidden" />
+                See full tour details
+                <span aria-hidden="true" className="transition-transform group-hover:translate-x-1 motion-reduce:transition-none">→</span>
+              </Link>
             </header>
 
             {Array.isArray(tour.options) && tour.options.length > 0 && (
@@ -1174,7 +1150,8 @@ export default function BookingDrawer({ tour, onClose, embedded = false }) {
               onSubmit={(e) => e.preventDefault()}
               className="grid min-w-0 grid-cols-1 gap-4 xl:gap-5"
             >
-              <div className="grid grid-cols-1 gap-3.5 pt-2 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3.5 rounded-xl border border-neutral-200 bg-white p-4 sm:grid-cols-2">
+                <div className="sm:col-span-2"><p className="text-xs font-bold text-blue-600">02 / Your details</p><p className="mt-1 text-sm font-semibold text-neutral-900">Who are we booking for?</p></div>
                 <FloatingField
                   id="bd-name"
                   name="fullName"
@@ -1432,19 +1409,25 @@ export default function BookingDrawer({ tour, onClose, embedded = false }) {
                           : ""}
                   </p>
                 )}
+              <div className="bd-payment-actions">
+                {!privateRequested && (
+                  <div className="bd-payment-currency">
+                    <CurrencySelector />
+                  </div>
+                )}
               <button
                 type="button"
                 onClick={handlePay}
                 disabled={payDisabled}
-                className={`relative isolate flex w-full items-center justify-center gap-2 overflow-hidden rounded-none border px-6 py-4 text-[12px] font-semibold uppercase tracking-[0.28em] text-white transition-[color,background-color,border-color,filter] duration-500 disabled:cursor-not-allowed disabled:opacity-50 ${
+                className={`relative isolate flex w-full items-center justify-center gap-2 overflow-hidden rounded-full border px-6 py-3.5 text-sm font-bold text-white transition-[color,background-color,border-color,filter] duration-500 disabled:cursor-not-allowed disabled:opacity-50 ${
                   detailsReady
-                    ? "border-blue-600 bg-black hover:brightness-110"
-                    : "border-black bg-black hover:bg-white hover:text-black disabled:hover:bg-black disabled:hover:text-white"
+                    ? "border-emerald-600 bg-emerald-600 hover:brightness-105"
+                    : "border-neutral-800 bg-neutral-800 hover:bg-neutral-700 disabled:hover:bg-neutral-800 disabled:hover:text-white"
                 }`}
               >
                 <span
                   aria-hidden="true"
-                  className={`absolute inset-0 -z-10 origin-left bg-blue-600 transition-transform duration-[900ms] ease-out ${
+                  className={`absolute inset-0 -z-10 origin-left bg-emerald-600 transition-transform duration-[900ms] ease-out ${
                     detailsReady ? "scale-x-100" : "scale-x-0"
                   }`}
                 />
@@ -1474,6 +1457,7 @@ export default function BookingDrawer({ tour, onClose, embedded = false }) {
 
                 <span className="relative">{payLabel}</span>
               </button>
+              </div>
             </>
           )}
           {!privateRequested && (
@@ -1493,9 +1477,14 @@ export default function BookingDrawer({ tour, onClose, embedded = false }) {
       </div>
 
       <div className="pointer-events-none absolute inset-x-0 top-0 z-[45] flex h-[4.5rem] items-center justify-between px-4 sm:px-5">
-        <div className="pointer-events-auto">
-          <CurrencySelector />
-        </div>
+        <div aria-hidden="true" />
+        {!embedded && tourPosition?.total > 1 && onPrevTour && onNextTour && (
+          <div className="pointer-events-auto absolute left-1/2 top-full flex -translate-x-1/2 items-center gap-3 bg-white p-2 sm:top-auto">
+            <button type="button" aria-label="Previous tour" onClick={onPrevTour} disabled={paying} className="grid h-11 w-11 shrink-0 place-items-center rounded-none border border-neutral-200 bg-white text-xl text-neutral-900 transition-colors hover:bg-[#f5f5f5] disabled:opacity-30">‹</button>
+            <span aria-live="polite" className="min-w-[56px] bg-white px-2 py-1 text-center text-sm font-bold tabular-nums text-neutral-950">{tourPosition.index + 1} / {tourPosition.total}</span>
+            <button type="button" aria-label="Next tour" onClick={onNextTour} disabled={paying} className="grid h-11 w-11 shrink-0 place-items-center rounded-none border border-neutral-200 bg-white text-xl text-neutral-900 transition-colors hover:bg-[#f5f5f5] disabled:opacity-30">›</button>
+          </div>
+        )}
         {!embedded && (
           <button
             type="button"
@@ -1521,11 +1510,25 @@ export default function BookingDrawer({ tour, onClose, embedded = false }) {
 
   const styles = (
     <style>{`
+      .bd-payment-actions { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; }
+      .bd-payment-actions > button { flex: 1 1 220px; min-width: 0; width: auto; min-height: 48px; }
+      .bd-payment-currency { flex: 1 0 120px; max-width: 100%; display: flex; align-items: stretch; position: relative; z-index: 10; }
+      .bd-payment-currency > * { width: 100%; }
+      .bd-payment-currency button { width: 100%; min-height: 48px; justify-content: center; }
+      .bd-payment-currency [class*="absolute"][class*="top-"] { top: auto; bottom: 100%; margin-top: 0; margin-bottom: 6px; }
       .tour-drawer-wrap { padding-top: 5.5rem; }
       @media (min-width: 640px) { .tour-drawer-wrap { padding-top: 9rem; } }
       @media (min-width: 1024px) { .tour-drawer-wrap { padding-top: 9.5rem; } }
+      .bd-rays { background: repeating-conic-gradient(from 235deg at 85% -15%, transparent 0deg 11deg, rgba(100,116,139,.09) 11deg 11.5deg, transparent 11.5deg 22deg); mask-image: radial-gradient(ellipse at 85% 0%, black, transparent 72%); }
+      .bd-sweep { background: linear-gradient(90deg, transparent, #60a5fa, transparent); width: 45%; animation: bdSweep 2.6s ease-in-out infinite; }
+      .bd-enter { animation: bdEnter .45s cubic-bezier(.2,.8,.2,1) both; }
+      .bd-intro h2 { animation-delay: 45ms; }
+      .bd-intro p { animation-delay: 90ms; }
+      @keyframes bdSweep { from { transform: translateX(-110%); } to { transform: translateX(330%); } }
+      @keyframes bdEnter { from { transform: translateY(8px); } to { transform: translateY(0); } }
+      @media (prefers-reduced-motion: reduce) { .bd-enter, .bd-sweep { animation: none; } }
       .bd-serif {
-        font-family: "Playfair Display", "Bodoni MT", Didot, "Times New Roman", Georgia, serif;
+        font-family: inherit;
         font-weight: 400;
       }
       @keyframes tourDrawerIn {

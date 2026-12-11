@@ -35,7 +35,8 @@ const policyLinks = [
 const LOGO_WHITE_MAX_SCROLL = 40; // px: past this the logo goes back to its normal colour
 const LOGO_WHITE_MAX_DELAY = 0.15; // s: longest wait before the logo turns white
 const LOGO_FADE_MS = 120; // logo colour transition
-const FOOTER_LOGO_TRIGGER = 40; // px: footer top this close to the viewport top => white logo
+const FOOTER_LOGO_TRIGGER = 40;
+const FOOTER_NAV_COLOR = "#1D4ED8"; // Match the purple footer CTA section.
 
 const sectionIdMap = {
   About: "about",
@@ -242,7 +243,9 @@ const Navbar = ({ displayedPath }) => {
       const footer = document.getElementById("site-footer");
       setOverFooter(
         footer
-          ? footer.getBoundingClientRect().top <= FOOTER_LOGO_TRIGGER
+          ? (footer.getBoundingClientRect().top <= FOOTER_LOGO_TRIGGER ||
+              window.scrollY + window.innerHeight >=
+                document.documentElement.scrollHeight - FOOTER_LOGO_TRIGGER)
           : false,
       );
     };
@@ -783,7 +786,15 @@ const Navbar = ({ displayedPath }) => {
 
       <header
         ref={navbarRef}
-        className={`fixed inset-x-0 top-0 z-[9990] w-screen max-w-[100dvw] overflow-x-clip border-white/10 backdrop-blur-xl transition-opacity duration-200 ${
+        style={{
+          // backgroundColor: overFooter ? FOOTER_NAV_COLOR : undefined,
+          backgroundColor: overFooter ? FOOTER_NAV_COLOR : undefined,
+          border: overFooter ? "none" : undefined,
+          boxShadow: overFooter ? "0 5px 0 " + FOOTER_NAV_COLOR : undefined,
+          backdropFilter: overFooter ? "none" : undefined,
+          WebkitBackdropFilter: overFooter ? "none" : undefined,
+        }}
+        className={`fixed inset-x-0 top-0 z-[9990] w-screen max-w-[100dvw] overflow-x-clip border-white/10 backdrop-blur-xl transition-[background-color,opacity] duration-300 ${
           menuOpen
             ? "pointer-events-none opacity-0 sm:pointer-events-auto sm:opacity-100"
             : "opacity-100"

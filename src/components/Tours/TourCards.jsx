@@ -1,10 +1,10 @@
+// Tourpage
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { resolveImage } from "../../utils/ImageLoader";
 import { getPriceLabel, hasGroupDeal } from "../../utils/tourHelpers";
 import { useCurrency } from "../../utils/currency";
-import { MAX_GUESTS } from "../Booking/BookingConstants.js";
 import BookingDrawer from "./BookingDrawer.jsx";
 const FALLBACK_IMG = "/images/content/random/1.webp";
 
@@ -595,135 +595,83 @@ function ReviewModal({ tour, onClose, onSubmitReview }) {
 export function TourCard({ tour, onOpen, onSubmitReview }) {
   const { amount, note } = getPriceLabel(tour);
   const { format } = useCurrency();
-
   const rating = getRating(tour);
   const reviewCount = getReviewCount(tour);
-
   const [liked, toggleLike] = useTourLike(tour);
   const [reviewOpen, setReviewOpen] = useState(false);
 
   return (
-    <article className="group relative flex w-full flex-col overflow-hidden rounded-3xl border border-neutral-200/80 bg-white shadow-sm transition-all duration-300 hover:-translate-y-1.5 hover:border-blue-200 hover:shadow-xl hover:shadow-blue-900/10">
-      {/* ── Image ───────────────────────────────────────────── */}
-      <div className="relative aspect-[4/3] w-full overflow-hidden bg-neutral-100">
+    <article className="group relative flex w-full min-w-0 flex-col rounded-2xl border border-[#e5e2da] bg-[#faf9f5] p-2 transition-colors duration-300 hover:border-[#bdb8ac]">
+      <div className="relative aspect-[4/3] w-full overflow-hidden rounded-xl bg-[#eeece5]">
         <img
           src={resolveImage(tour.image)}
           alt={tour.title}
           loading="lazy"
-          className="h-full w-full object-cover transition duration-700 group-hover:scale-110"
-          onError={(e) => {
-            e.currentTarget.src = FALLBACK_IMG;
-          }}
+          decoding="async"
+          className="h-full w-full object-cover motion-safe:transition-transform motion-safe:duration-700 motion-safe:group-hover:scale-[1.035]"
+          onError={(e) => { if (!e.currentTarget.src.endsWith(FALLBACK_IMG)) e.currentTarget.src = FALLBACK_IMG; }}
         />
-
-        {/* Bottom gradient for legibility */}
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/5 to-black/20"
-        />
-
-        {/* Duration pill (only overlay on the image) */}
-        {tour.duration && (
-          <span className="absolute bottom-3 right-3 inline-flex max-w-[80%] items-center gap-1 rounded-full bg-white/95 px-2.5 py-1 text-[11px] font-bold text-neutral-800 shadow-sm backdrop-blur">
-            <ClockIcon className="h-3 w-3 shrink-0 text-blue-600" />
-            <span className="truncate">{tour.duration}</span>
-          </span>
-        )}
-
-        {/* Like (heart) */}
-        <button
-          type="button"
-          onClick={toggleLike}
-          aria-pressed={liked}
-          aria-label={liked ? `Unlike ${tour.title}` : `Like ${tour.title}`}
-          className="absolute right-3 top-3 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-white/95 shadow-md backdrop-blur transition hover:scale-110 active:scale-90"
-        >
-          <HeartIcon
-            filled={liked}
-            className={`h-5 w-5 transition ${liked ? "text-red-500" : "text-neutral-600"}`}
-          />
-        </button>
-      </div>
-
-      {/* ── Body ────────────────────────────────────────────── */}
-      <div className="flex flex-1 flex-col p-4 sm:p-5">
-        {(tour.location || rating) && (
-          <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-semibold text-neutral-500">
-            {tour.location && (
-              <span className="inline-flex min-w-0 items-center gap-1">
-                <PinIcon className="h-3.5 w-3.5 shrink-0 text-blue-600" />
-                <span className="truncate">{tour.location}</span>
-              </span>
-            )}
-            {rating && (
-              <span className="inline-flex items-center gap-1 text-neutral-700">
-                <StarIcon className="h-3.5 w-3.5 text-amber-500" />
-                {rating.toFixed(1)}
-                {reviewCount && (
-                  <span className="font-medium text-neutral-400">
-                    ({reviewCount})
-                  </span>
-                )}
-              </span>
-            )}
+        {/* Gift-wrap ribbon — promotional tours only */}
+        {tour.onPromo && (
+          <div role="img" aria-label="Promotional offer" className="pointer-events-none absolute inset-0 z-[1] overflow-hidden">
+            <div className="absolute left-[12%] top-0 h-full w-5 bg-gradient-to-r from-[#f00030] via-[#ff526d] to-[#ff002e] shadow-sm ring-1 ring-white/30" />
+            <div className="absolute inset-x-0 top-[20%] h-6 bg-gradient-to-b from-[#f00030] via-[#ff526d] to-[#ff002e] shadow-sm ring-1 ring-white/30" />
+            <div aria-hidden="true" className="absolute inset-x-0 top-[20%] h-6 overflow-hidden">
+              <div className="absolute inset-y-0 w-1/3 -skew-x-12 bg-gradient-to-r from-transparent via-white/75 to-transparent motion-safe:animate-[promoRibbonShine_3s_ease-in-out_infinite] motion-reduce:hidden" />
+            </div>
+            <style>{`@keyframes promoRibbonShine { 0%, 15% { left: -40%; } 65%, 100% { left: 110%; } }`}</style>
+            <svg aria-hidden="true" viewBox="0 0 80 64" className="absolute left-[calc(12%+10px)] top-[calc(20%+12px)] h-16 w-20 -translate-x-1/2 -translate-y-1/2 drop-shadow-sm">
+              <path d="M36 29 20 58 34 51 40 62 45 32M44 29 62 57 48 51 44 62 38 32" fill="#ff002e" />
+              <path d="M40 30C8 35 2 10 15 8 27 6 38 19 40 30ZM40 30C72 35 78 10 65 8 53 6 42 19 40 30Z" fill="#ff002e" stroke="#ff526d" strokeWidth="2" />
+              <path d="M35 29C23 17 15 15 13 19M45 29C57 17 65 15 67 19" fill="none" stroke="#ff9bac" strokeWidth="2" strokeLinecap="round" />
+              <rect x="34" y="24" width="12" height="13" rx="4" fill="#ff002e" stroke="#ff526d" />
+            </svg>
           </div>
         )}
 
-        <h3 className="line-clamp-2 font-frank text-xl font-bold leading-snug text-neutral-950 transition-colors group-hover:text-blue-700 sm:text-2xl">
-          {tour.title}
-        </h3>
-
-        {/* ── Footer: single price + CTA ───────────────────── */}
+      </div>
+      <div className="flex flex-1 flex-col px-3 pb-3 pt-4">
+        <div className="flex items-start justify-between gap-2">
+          <h3 className="font-frank text-xl font-semibold leading-tight text-[#292823] line-clamp-2">
+            {tour.title}
+          </h3>
+          <button type="button" onClick={toggleLike} aria-pressed={liked}
+            aria-label={liked ? `Unlike ${tour.title}` : `Like ${tour.title}`}
+            className="relative z-10 -mr-1 -mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-colors hover:bg-[#eeece5] focus-visible:outline focus-visible:outline-2">
+            <HeartIcon filled={liked} className={`h-[18px] w-[18px] ${liked ? "text-red-500" : "text-[#77736a]"}`} />
+          </button>
+        </div>
+        {tour.location && (
+          <div className="mt-2 flex min-w-0 items-center gap-1.5 text-xs text-[#77736a]" title={tour.location}>
+            <PinIcon className="h-3.5 w-3.5 shrink-0" />
+            <span className="truncate">{tour.location}</span>
+          </div>
+        )}
+        <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#625f56]">
+          {tour.duration && <span className="inline-flex items-center gap-1.5"><ClockIcon />{tour.duration}</span>}
+          {rating && <span className="inline-flex items-center gap-1"><StarIcon className="h-3.5 w-3.5 text-amber-600" />{rating.toFixed(1)}{reviewCount && <span>({reviewCount})</span>}</span>}
+        </div>
         <div className="mt-auto pt-5">
-          <div className="flex items-center justify-between gap-3 border-t border-dashed border-neutral-200 pt-4">
+          <div className="flex flex-wrap items-end justify-between gap-2 border-t border-[#e5e2da] pt-3">
             <div className="min-w-0">
-              <span className="block text-[10px] font-bold uppercase tracking-wider text-neutral-400">
-                From
-              </span>
-              <div className="flex items-baseline gap-1.5">
-                <span className="font-frank text-2xl font-bold leading-none text-neutral-950">
-                  {format(amount)}
-                </span>
-                {note && (
-                  <span className="truncate text-[11px] font-medium text-neutral-500">
-                    {note}
-                  </span>
-                )}
+              <span className="block text-xs text-[#77736a]">{tour.onPromo ? "Now from" : "From"}</span>
+              <div className="flex flex-wrap items-baseline gap-1.5">
+                <span className={`font-frank text-2xl font-semibold ${tour.onPromo ? "text-emerald-700" : "text-[#292823]"}`}>{format(amount)}</span>
+                {note && <span className="text-[11px] text-[#77736a]">{note}</span>}
               </div>
             </div>
-
-            <button
-              type="button"
-              onClick={() => onOpen(tour)}
-              aria-label={`See details for ${tour.title}`}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white px-4 py-2.5 text-xs font-bold text-blue-700 shadow-sm ring-1 ring-neutral-200 transition hover:bg-blue-600 hover:text-white hover:ring-blue-600 hover:shadow-md hover:shadow-blue-600/20 after:absolute after:inset-0 after:content-[''] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
-            >
-              See details
-              <ArrowIcon className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+            <button type="button" onClick={() => onOpen(tour)} aria-label={`See details for ${tour.title}`}
+              className="inline-flex items-center gap-2 py-2 text-xs font-semibold text-[#444139] transition-colors hover:text-blue-700 after:absolute after:inset-0 after:rounded-2xl after:content-[''] focus-visible:outline focus-visible:outline-2">
+              See details <ArrowIcon className="h-4 w-4 motion-safe:transition-transform motion-safe:group-hover:translate-x-1" />
             </button>
           </div>
-
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              setReviewOpen(true);
-            }}
-            className="relative z-10 mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-neutral-500 transition hover:text-blue-700"
-          >
-            <StarIcon className="h-3.5 w-3.5 text-amber-500" />
-            Been on this tour? Leave a review
+          <button type="button" onClick={(e) => { e.stopPropagation(); setReviewOpen(true); }}
+            className="relative z-10 mt-3 inline-flex items-center gap-1.5 text-[11px] text-[#77736a] hover:text-[#292823] hover:underline">
+            <StarIcon className="h-3 w-3" /> Been on this tour? Leave a review
           </button>
         </div>
       </div>
-
-      {reviewOpen && (
-        <ReviewModal
-          tour={tour}
-          onClose={() => setReviewOpen(false)}
-          onSubmitReview={onSubmitReview}
-        />
-      )}
+      {reviewOpen && <ReviewModal tour={tour} onClose={() => setReviewOpen(false)} onSubmitReview={onSubmitReview} />}
     </article>
   );
 }
@@ -955,21 +903,21 @@ export function TourQuickView({
         onClick={(e) => e.stopPropagation()}
       >
         {/* ── Sticky header: back / next + close ──────────────────── */}
-        <div className="relative z-50 flex shrink-0 items-center justify-between gap-2 border-b border-neutral-200 bg-white px-3 py-2 sm:px-4">
+        <div className="relative z-50 grid shrink-0 grid-cols-[44px_minmax(0,1fr)_44px] items-center gap-2 border-b border-neutral-200 bg-white px-3 py-2 sm:px-4">
+          <span aria-hidden="true" />
           {tourPosition && tourPosition.total > 1 ? (
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center justify-center gap-3">
               <button
                 type="button"
                 onClick={onPrevTour}
                 aria-label="Previous tour"
-                className="flex h-10 items-center gap-1 rounded-full bg-neutral-100 pl-2 pr-3 text-sm font-bold text-neutral-800 transition hover:bg-neutral-200 active:scale-95"
+                className="grid h-11 w-11 shrink-0 place-items-center rounded-none border border-neutral-200 bg-white text-xl text-neutral-900 transition-colors hover:bg-[#f5f5f5] disabled:opacity-30"
               >
-                <ChevronIcon dir="left" className="h-4 w-4" />
-                <span>Back</span>
+                ‹
               </button>
               <span
                 aria-live="polite"
-                className="min-w-[3rem] text-center text-xs font-bold tabular-nums text-neutral-600"
+                className="min-w-[90px] text-center text-sm font-bold tabular-nums text-neutral-950"
               >
                 {tourPosition.index + 1} / {tourPosition.total}
               </span>
@@ -977,10 +925,9 @@ export function TourQuickView({
                 type="button"
                 onClick={onNextTour}
                 aria-label="Next tour"
-                className="flex h-10 items-center gap-1 rounded-full bg-neutral-100 pl-3 pr-2 text-sm font-bold text-neutral-800 transition hover:bg-neutral-200 active:scale-95"
+                className="grid h-11 w-11 shrink-0 place-items-center rounded-none border border-neutral-200 bg-white text-xl text-neutral-900 transition-colors hover:bg-[#f5f5f5] disabled:opacity-30"
               >
-                <span>Next</span>
-                <ChevronIcon dir="right" className="h-4 w-4" />
+                ›
               </button>
             </div>
           ) : (
@@ -1067,7 +1014,7 @@ export function TourQuickView({
                   {expanded ? <CollapseIcon /> : <ExpandIcon />}
                 </span>
                 {tour.onPromo && (
-                  <span className="rounded-full bg-gradient-to-r from-orange-500 to-red-600 px-3 py-1 text-[11px] font-black uppercase tracking-wider text-white shadow-md">
+                  <span className="rounded-full bg-gradient-to-r from-[#ff002e] to-[#f00030] px-3 py-1 text-[11px] font-black uppercase tracking-wider text-white shadow-md">
                     Promo
                   </span>
                 )}
@@ -1161,10 +1108,10 @@ export function TourQuickView({
                     {/* Price block: same "From" label + dashed divider as the card footer */}
                     <div className="mt-3 border-t border-dashed border-white/25 pt-3">
                       <span className="block text-[10px] font-bold uppercase tracking-wider text-white/60">
-                        From
+                        {tour.onPromo ? "Now from" : "From"}
                       </span>
                       <div className="flex items-baseline gap-1.5">
-                        <span className="font-frank text-3xl font-bold leading-none">
+                        <span className={`font-frank text-3xl font-bold leading-none ${tour.onPromo ? "text-emerald-300" : "text-white"}`}>
                           {format(amount)}
                         </span>
                         <span className="text-[11px] font-medium text-white/70">

@@ -19,6 +19,8 @@ import {
   TourGrid,
   TourQuickView,
 } from "../components/Tours/TourCards";
+import SupercarCollection from "../components/Tours/SupercarCollection";
+import BuildATour from "../components/Tours/BuildATour";
 import CurrencySelector from "../components/Tours/CurrencySelector";
 import BookingDrawer, { getTourSlug } from "../components/Tours/BookingDrawer";
 
@@ -28,6 +30,9 @@ gsap.registerPlugin(ScrollTrigger);
 
 // Set to true to bring the filter sidebar / mobile filter sheet back.
 const SHOW_FILTERS = false;
+
+// true = 44px compact promo banner; false = 88px full banner.
+const COMPACT_PROMO_BANNER = true;
 
 // Layout maths (px). Navbar height = logo + py-2:  72 (mobile) / 80 (sm) / 84 (lg).
 // The promo bar is PROMO_BAR_HEIGHT tall (88px) and sits flush under the navbar.
@@ -101,7 +106,7 @@ const labelClass =
 
 // ─── Category dropdown (select tours by TOUR_TYPES) ──────────────────────────
 
-function CategoryDropdown({ options, active, onSelect }) {
+function CategoryDropdown({ options, active, onSelect, defaultValue = "all", triggerLabel, ariaLabel = "Filter by tour type", menuLabel = "Tour type" }) {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef(null);
 
@@ -122,7 +127,7 @@ function CategoryDropdown({ options, active, onSelect }) {
   }, [open]);
 
   const current = options.find((o) => o.id === active) || options[0];
-  const isFiltered = active !== "all";
+  const isFiltered = active !== defaultValue;
 
   return (
     <div ref={wrapRef} className="relative min-w-0 flex-1 sm:flex-none">
@@ -131,14 +136,14 @@ function CategoryDropdown({ options, active, onSelect }) {
         onClick={() => setOpen((v) => !v)}
         aria-haspopup="listbox"
         aria-expanded={open}
-        aria-label="Filter by tour type"
+        aria-label={ariaLabel}
         className={`flex w-full items-center justify-between gap-2 whitespace-nowrap rounded-full border px-4 py-3 text-sm font-semibold outline-none transition focus-visible:ring-4 focus-visible:ring-blue-100 ${
           isFiltered
             ? "border-blue-600 bg-blue-600 text-white shadow-md shadow-blue-600/20"
             : "border-neutral-300 bg-white text-neutral-900 hover:border-blue-300 focus-visible:border-blue-500"
         }`}
       >
-        <span className="truncate">{current?.label}</span>
+        <span className="truncate">{triggerLabel ?? current?.label}</span>
         <svg
           viewBox="0 0 24 24"
           fill="none"
@@ -156,7 +161,7 @@ function CategoryDropdown({ options, active, onSelect }) {
       {open && (
         <ul
           role="listbox"
-          aria-label="Tour type"
+          aria-label={menuLabel}
           className="absolute left-0 top-full z-50 mt-2 w-56 overflow-hidden rounded-2xl border border-neutral-200 bg-white p-1.5 shadow-xl shadow-black/10 sm:left-auto sm:right-0"
           style={{ animation: "catMenuIn 0.16s ease-out both" }}
         >
@@ -180,7 +185,7 @@ function CategoryDropdown({ options, active, onSelect }) {
                   <span
                     className={`text-xs ${selected ? "text-blue-500" : "text-neutral-400"}`}
                   >
-                    {o.count}
+                    {o.count ?? (selected ? "✓" : null)}
                   </span>
                 </button>
               </li>
@@ -553,6 +558,9 @@ function Tours() {
 
   const [sheetOpen, setSheetOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const [promoHidden, setPromoHidden] = useState(false);
+  const promoCompact = COMPACT_PROMO_BANNER;
+  const footerRef = useRef(null);
   const [quickTour, setQuickTour] = useState(null);
   const [bookingTour, setBookingTour] = useState(null);
   const [promoIndex, setPromoIndex] = useState(0);
@@ -585,13 +593,24 @@ function Tours() {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
+  // Hide the fixed offer as the footer enters the viewport.
+  useEffect(() => {
+    const footer = footerRef.current;
+    if (!footer) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      setPromoHidden(entry.isIntersecting);
+    }, { rootMargin: "0px 0px 80px 0px", threshold: 0 });
+    observer.observe(footer);
+    return () => observer.disconnect();
+  }, []);
+
   // ── Derived data ────────────────────────────────────────────────────────
   const promoList = useMemo(() => tours.filter((t) => t.onPromo), []);
   const hasPromos = promoList.length > 0;
 
   // Where the pinned sidebar should stick (below navbar panel + promo bar)
   const pinTopOffset =
-    NAVBAR_HEIGHT_LG + (hasPromos ? PROMO_BAR_HEIGHT : 0) + PIN_GAP;
+    NAVBAR_HEIGHT_LG + (hasPromos ? (promoCompact ? 44 : PROMO_BAR_HEIGHT) : 0) + PIN_GAP;
 
   // Rotate promo text every 4 seconds
   useEffect(() => {
@@ -696,6 +715,14 @@ function Tours() {
 
   const activeFilterCount = panelFilterCount + (filters.query ? 1 : 0);
 
+  // Keep the feature between complete desktop rows where possible.
+  // Separate grids ensure the feature always occupies the full content width.
+  const showSupercars = activeFilterCount === 0 && filters.sort === "featured";
+  const supercarInsertIndex = showSupercars
+    ? Math.min(filteredTours.length, Math.max(4, Math.round(filteredTours.length / 8) * 4))
+    : filteredTours.length;
+
+
   // ── Pinned filter sidebar (desktop only) ────────────────────────────────
   useLayoutEffect(() => {
     if (!SHOW_FILTERS) return undefined;
@@ -763,7 +790,7 @@ function Tours() {
       cancelAnimationFrame(raf);
       clearTimeout(timeout);
     };
-  }, [filteredTours.length]);
+  }, [filteredTours.length, showSupercars, supercarInsertIndex]);
 
   // Refresh once all images loaded.
   useEffect(() => {
@@ -816,92 +843,52 @@ function Tours() {
           Its vertical centre lines up with the bottom edge of the blue band
           (50/50 split). */}
       {hasPromos && (
-        <div className="fixed inset-x-0 top-[72px] z-30 h-[88px] overflow-hidden bg-gradient-to-r from-emerald-700 via-emerald-500 to-teal-600 text-white shadow-md sm:top-[80px] lg:top-[84px]">
-          {/* soft highlights for depth */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -left-10 -top-16 h-40 w-40 rounded-full bg-white/10 blur-2xl"
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -bottom-20 right-1/3 h-44 w-44 rounded-full bg-teal-300/20 blur-3xl"
-          />
-
-          <div className="relative mx-auto flex h-full w-full max-w-[1500px] items-center justify-between gap-3 px-4 sm:gap-6 sm:px-6">
-            {/* Offer: label + rotating title */}
-            <div className="min-w-0">
-              {/* <div className="flex items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/20 px-2.5 py-1 text-[11px] font-black uppercase tracking-[0.14em] text-white ring-1 ring-white/25 backdrop-blur">
-                  <span aria-hidden="true">✨</span>
-                  Special offer
-                </span>
-                {promoList.length > 1 && (
-                  <span className="text-[11px] font-bold tabular-nums text-white/75">
-                    {promoIndex + 1} / {promoList.length}
-                  </span>
-                )}
-              </div> */}
-              <div className="flex items-center">
-                <img className="h-12 mx-4" src="/icons/savemore.png" alt="" />
-                <p className="text-lg font-bold font-bitter leading-7 text-white sm:text-2xl sm:leading-7">
-                  Special offer:&nbsp;
-                </p>
-                <div className="h-7 overflow-hidden">
-                  <p
-                    key={promoIndex}
-                    className="animate-[promoRollIn_0.4s_ease-out_forwards] truncate font-bitter text-lg
-                    leading-7 text-white sm:text-2xl sm:leading-7"
-                  >
+        <div
+          aria-hidden={promoHidden}
+          className={`fixed inset-x-0 top-[72px] z-30 group/promo promo-shell overflow-hidden bg-gradient-to-r from-emerald-700 via-emerald-500 to-teal-600 text-white shadow-sm transition-[height,transform,opacity,visibility] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none sm:top-[80px] lg:top-[84px] ${
+            (promoHidden ? "invisible pointer-events-none -translate-y-full opacity-0" : "visible translate-y-0 opacity-100") + (promoCompact ? " h-[44px]" : " h-[88px]")
+          }`}
+        >
+          <div aria-hidden="true" className="promo-sweep pointer-events-none absolute inset-0" />
+          <div className="relative mx-auto flex h-full w-full max-w-[1500px] items-center justify-between gap-2 px-3 sm:gap-6 sm:px-6">
+            <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-4">
+              <img src="/icons/savemore.png" alt="" className={`promo-icon shrink-0 object-contain transition-[height,transform] duration-500 motion-reduce:transition-none ${promoCompact ? "h-6" : "h-10 sm:h-12"}`} />
+              <div className={`flex min-w-0 flex-1 ${promoCompact ? "items-center gap-2" : "flex-col"}`}>
+                <span className={`shrink-0 font-bold uppercase tracking-wider text-white/85 ${promoCompact ? "hidden sm:inline text-[10px]" : "text-[10px] sm:text-xs"}`}>Special offer</span>
+                <div className="min-w-0 overflow-hidden">
+                  <p key={promoIndex} title={promoList[promoIndex]?.title} className={`animate-[promoRollIn_0.45s_ease-out_both] truncate font-bitter font-semibold motion-reduce:animate-none ${promoCompact ? "text-xs leading-4 sm:text-sm sm:leading-5" : "text-sm sm:text-2xl"}`}>
                     {promoList[promoIndex]?.title}
                   </p>
                 </div>
               </div>
             </div>
-
-            {/* Action */}
             <button
               type="button"
-              onClick={() => setFilter({ showPromos: !filters.showPromos })}
+              tabIndex={promoHidden ? -1 : 0}
+              disabled={promoHidden}
+              onClick={() => setFilter(filters.showPromos ? { showPromos: false } : { ...DEFAULT_FILTERS, sort: filters.sort, showPromos: true })}
               aria-pressed={filters.showPromos}
-              className={`group inline-flex h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-4 text-sm font-bold shadow-lg transition active:scale-95 sm:h-12 sm:px-6 sm:text-base ${
-                filters.showPromos
-                  ? "bg-emerald-950/40 text-white ring-1 ring-white/40 hover:bg-emerald-950/60"
-                  : "bg-white text-emerald-800 shadow-emerald-950/20 hover:bg-emerald-50"
-              }`}
+              className={`group promo-cta inline-flex shrink-0 items-center justify-center gap-2 rounded-lg border px-3 text-xs font-semibold transition-colors duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white sm:px-5 sm:text-sm ${promoCompact ? "h-8 leading-none" : "h-10 sm:h-11"} ${filters.showPromos ? "border-white/30 bg-white/10 text-white hover:bg-white/20" : "border-white bg-white text-emerald-950 hover:border-emerald-100 hover:bg-emerald-100"}`}
             >
-              {filters.showPromos ? (
-                <>
-                  <span className="sm:hidden">All tours</span>
-                  <span className="hidden sm:inline">Show all tours</span>
-                  <span aria-hidden="true">✕</span>
-                </>
-              ) : (
-                <>
-                  <span className="sm:hidden">Promos</span>
-                  <span className="hidden sm:inline">
-                    View promo tours ({promoList.length})
-                  </span>
-                  <svg
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
-                    className="h-4 w-4 transition-transform group-hover:translate-x-0.5"
-                  >
-                    <path d="M5 12h14M13 6l6 6-6 6" />
-                  </svg>
-                </>
-              )}
+              <span>{filters.showPromos ? "Show all tours" : "View offers"}</span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="h-4 w-4 shrink-0 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none">
+                {filters.showPromos ? <path d="m6 6 12 12M18 6 6 18" /> : <path d="M5 12h14m-6-6 6 6-6 6" />}
+              </svg>
             </button>
           </div>
-
           <style>{`
+            .promo-sweep { background: radial-gradient(ellipse 35% 100% at 50% 50%, rgba(255,255,255,.26) 0%, rgba(255,255,255,.13) 35%, rgba(255,255,255,.04) 65%, transparent 100%); transform: translateX(-110%); }
+            @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+              .promo-shell:hover .promo-sweep { animation: promoSweep 1.15s cubic-bezier(.2,.7,.2,1) both; }
+              .promo-shell:hover .promo-icon { transform: rotate(-8deg) scale(1.08); }
+              .promo-cta { transition: background .25s, color .25s, transform .35s cubic-bezier(.2,.8,.2,1), box-shadow .35s; }
+              .promo-cta:hover { transform: translateY(-2px); box-shadow: 0 5px 16px rgba(0,50,35,.22); }
+              .promo-cta:active { transform: scale(.96); }
+            }
+            @keyframes promoSweep { to { transform: translateX(110%); } }
             @keyframes promoRollIn {
-              0% { transform: translateY(100%); opacity: 0; }
-              100% { transform: translateY(0); opacity: 1; }
+              from { transform: translateY(8px); opacity: 0; }
+              to { transform: translateY(0); opacity: 1; }
             }
           `}</style>
         </div>
@@ -911,15 +898,16 @@ function Tours() {
         {/* Brand band behind the navbar; ends mid-way through the promo bar */}
         <div
           aria-hidden="true"
-          className="hero-gradient-bl absolute inset-x-0 top-0 h-[116px] bg-blue-950 sm:h-[124px] lg:h-[128px]"
+          className={`hero-gradient-bl absolute inset-x-0 top-0 bg-blue-950 ${hasPromos && promoCompact ? "h-[94px] sm:h-[102px] lg:h-[106px]" : "h-[116px] sm:h-[124px] lg:h-[128px]"}`}
+          style={{ maskImage: "linear-gradient(to bottom, black 0%, black 65%, transparent 100%)" }}
         />
 
         {/* Content wrapper: top padding = navbar height + promo bar height, so
             the search bar / grid always start BELOW the fixed promo bar. */}
         <div
-          className={`relative ${
+          className={`relative transition-[padding] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
             hasPromos
-              ? "pt-[160px] sm:pt-[168px] lg:pt-[172px]"
+              ? (promoCompact ? "pt-[116px] sm:pt-[124px] lg:pt-[128px]" : "pt-[160px] sm:pt-[168px] lg:pt-[172px]")
               : "pt-[116px] sm:pt-[124px] lg:pt-[128px]"
           }`}
         >
@@ -989,18 +977,15 @@ function Tours() {
                       onSelect={(type) => setFilter({ type })}
                     />
 
-                    <select
-                      value={filters.sort}
-                      onChange={(e) => setFilter({ sort: e.target.value })}
-                      aria-label="Sort tours"
-                      className="min-w-0 flex-1 rounded-full border border-neutral-300 bg-white px-4 py-3 text-sm font-semibold outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-100 sm:flex-none"
-                    >
-                      {SORT_OPTIONS.map((o) => (
-                        <option key={o.id} value={o.id}>
-                          {o.label}
-                        </option>
-                      ))}
-                    </select>
+                    <CategoryDropdown
+                      options={SORT_OPTIONS}
+                      active={filters.sort}
+                      onSelect={(sort) => setFilter({ sort })}
+                      defaultValue="featured"
+                      triggerLabel="Sort"
+                      ariaLabel="Sort tours"
+                      menuLabel="Sort order"
+                    />
 
                     {SHOW_FILTERS && (
                       <button
@@ -1018,6 +1003,8 @@ function Tours() {
                     )}
                   </div>
                 </div>
+
+                <BuildATour />
 
                 {/* Count + clear */}
                 <div className="mb-5 mt-4 flex items-center justify-between">
@@ -1044,15 +1031,21 @@ function Tours() {
 
                 {/* Grid */}
                 {filteredTours.length > 0 ? (
-                  <TourGrid>
-                    {filteredTours.map((tour) => (
-                      <TourCard
-                        key={getTourKey(tour)}
-                        tour={tour}
-                        onOpen={openQuick}
-                      />
-                    ))}
-                  </TourGrid>
+                  <div className="space-y-6">
+                    <TourGrid>
+                      {filteredTours.slice(0, supercarInsertIndex).map((tour) => (
+                        <TourCard key={getTourKey(tour)} tour={tour} onOpen={openQuick} />
+                      ))}
+                    </TourGrid>
+                    {showSupercars && <SupercarCollection />}
+                    {supercarInsertIndex < filteredTours.length && (
+                      <TourGrid>
+                        {filteredTours.slice(supercarInsertIndex).map((tour) => (
+                          <TourCard key={getTourKey(tour)} tour={tour} onOpen={openQuick} />
+                        ))}
+                      </TourGrid>
+                    )}
+                  </div>
                 ) : (
                   <div className="mx-auto w-full max-w-xl rounded-3xl border border-neutral-200 bg-white p-10 text-center">
                     <p className="font-frank text-2xl font-bold">
@@ -1079,6 +1072,7 @@ function Tours() {
       {/* Site footer + tagline share one container so their widths match.
           The id keeps old #contact-details links working. */}
       <div
+        ref={footerRef}
         id="contact-details"
         className="mx-auto w-full "
       >

@@ -23,15 +23,29 @@ const CONTACT_TEL = "+27722647284";
 const INSTAGRAM_URL = "https://www.instagram.com/";
 const INSTAGRAM_QR = "/assets/brand/instagram.png";
 
-const footerBgImage = resolveImage(
-  "/src/assets/images/content/random/siteFooter.webp",
-);
+// Vite-managed background video. Adjust this path if the asset lives elsewhere.
+const skyVideos = import.meta.glob('/src/assets/**/sky-loop.mp4', { eager: true, query: '?url', import: 'default' });
+const skyVideo = Object.values(skyVideos)[0] || '/assets/videos/sky-loop.mp4';
 
-// Table Mountain cutout shown on a white background behind the
-// affiliations + accepted payment methods strip.
-const trustBgImage = resolveImage(
-  "/src/assets/images/affiliations/bg.webp",
-);
+function SkyBackground() {
+  const ref = useRef(null);
+  useEffect(() => {
+    const video = ref.current;
+    if (!video) return;
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let visible = false;
+    const sync = () => {
+      if (visible && !document.hidden && !motion.matches) video.play().catch(() => {});
+      else video.pause();
+    };
+    const observer = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; sync(); });
+    observer.observe(video);
+    motion.addEventListener('change', sync);
+    document.addEventListener('visibilitychange', sync);
+    return () => { observer.disconnect(); motion.removeEventListener('change', sync); document.removeEventListener('visibilitychange', sync); video.pause(); };
+  }, []);
+  return <video ref={ref} src={skyVideo} muted loop playsInline preload="none" aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full object-cover" />;
+}
 
 // ============================================================
 // LINK DATA
@@ -59,7 +73,6 @@ const legalLinks = [
 
 // Files to add:
 //   public/assets/brand/cape-town-tourism-certificate.webp
-//   public/documents/cape-town-tourism-certificate.pdf
 const affiliations = [
   {
     label: "Cape Town Tourism",
@@ -69,7 +82,6 @@ const affiliations = [
       title: "Classic Member of Cape Town Tourism",
       detail: "Member no. CH50620 · 2026/2027",
       image: "/assets/images/affiliations/cape-town-tourism-certificate.webp",
-      pdf: "/documents/cape-town-tourism-certificate.pdf",
     },
   },
   {
@@ -84,13 +96,6 @@ const affiliations = [
   },
 ];
 
-const paymentMethods = [
-  { label: "Visa", glyph: "visa" },
-  { label: "Mastercard", glyph: "mastercard" },
-  { label: "Apple Pay", glyph: "applepay" },
-  { label: "Google Pay", glyph: "googlepay" },
-  { label: "QR payments", glyph: "qr" },
-];
 
 // ============================================================
 // SMALL PIECES
@@ -170,106 +175,6 @@ const policyLinkClass = `inline-block rounded-sm py-1.5 font-bitter text-[14px] 
 // Bottom bar legal links
 const legalLinkClass = `inline-flex items-center rounded-full px-3 py-1.5 font-bitter text-[13px] font-semibold leading-5 text-neutral-900 transition-colors duration-200 hover:bg-blue-50 hover:text-blue-700 motion-reduce:transition-none ${focusRing}`;
 
-function PaymentBadge({ label, glyph }) {
-  const base =
-    "flex h-8 items-center justify-center gap-1.5 rounded-lg border border-black/[0.08] bg-white px-2.5";
-
-  let visual = null;
-
-  switch (glyph) {
-    case "visa":
-      visual = (
-        <span className="text-[13px] font-extrabold italic tracking-tight text-[#1A1F71]">
-          VISA
-        </span>
-      );
-      break;
-    case "mastercard":
-      visual = (
-        <>
-          <svg viewBox="0 0 32 20" aria-hidden="true" className="h-4 w-auto">
-            <circle cx="11" cy="10" r="9" fill="#EB001B" />
-            <circle cx="21" cy="10" r="9" fill="#F79E1B" />
-            <path
-              d="M16 2.52A9 9 0 0 1 16 17.48A9 9 0 0 1 16 2.52z"
-              fill="#FF5F00"
-            />
-          </svg>
-          <span className="hidden text-[11px] font-bold text-neutral-700 sm:inline">
-            Mastercard
-          </span>
-        </>
-      );
-      break;
-    case "applepay":
-      visual = (
-        <>
-          <svg
-            viewBox="0 0 24 24"
-            aria-hidden="true"
-            className="h-4 w-4 text-black"
-            fill="currentColor"
-          >
-            <path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701" />
-          </svg>
-          <span className="text-[13px] font-semibold leading-none text-black">
-            Pay
-          </span>
-        </>
-      );
-      break;
-    case "googlepay":
-      visual = (
-        <>
-          <span className="text-[13px] font-bold leading-none">
-            <span className="text-[#4285F4]">G</span>
-            <span className="text-[#EA4335]">o</span>
-            <span className="text-[#FBBC05]">o</span>
-            <span className="text-[#4285F4]">g</span>
-            <span className="text-[#34A853]">l</span>
-            <span className="text-[#EA4335]">e</span>
-          </span>
-          <span className="text-[12px] font-semibold text-neutral-600">
-            Pay
-          </span>
-        </>
-      );
-      break;
-    case "qr":
-      visual = (
-        <>
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-            className="h-4 w-4 text-neutral-700"
-          >
-            <rect x="3" y="3" width="7" height="7" rx="1" />
-            <rect x="14" y="3" width="7" height="7" rx="1" />
-            <rect x="3" y="14" width="7" height="7" rx="1" />
-            <path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3" />
-          </svg>
-          <span className="text-[11px] font-bold text-neutral-700">QR</span>
-        </>
-      );
-      break;
-    default:
-      return null;
-  }
-
-  return (
-    <li className={base}>
-      <span className="sr-only">{label}</span>
-      <span aria-hidden="true" className="flex items-center gap-1.5">
-        {visual}
-      </span>
-    </li>
-  );
-}
 
 // ============================================================
 // DIALOGS (shared behaviour: scroll lock, Escape, focus trap)
@@ -426,13 +331,13 @@ function CertificateDialog({ affiliation, onClose }) {
             id={titleId}
             className="font-frank text-xl font-bold leading-snug text-neutral-950 sm:text-2xl"
           >
-            {/* {certificate.title} */}
+            {certificate.title}
           </h2>
           <p
             id={descId}
             className="mt-1 font-bitter text-xs font-semibold text-blue-700"
           >
-            {/* {certificate.detail} */}
+            {certificate.detail}
           </p>
         </div>
 
@@ -448,18 +353,6 @@ function CertificateDialog({ affiliation, onClose }) {
         </div>
 
         <div className="flex flex-col gap-2 p-4 sm:flex-row">
-          {certificate.pdf && (
-            <a
-              href={certificate.pdf}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={`flex flex-1 items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-3 font-bitter text-sm font-bold text-white shadow-[0_8px_20px_rgba(37,99,235,0.24)] transition hover:bg-blue-700 active:scale-95 ${focusRing}`}
-            >
-              <Icon name="download" className="h-4 w-4" />
-              Download PDF
-              <span className="sr-only">(opens in a new tab)</span>
-            </a>
-          )}
           {href && (
             <a
               href={href}
@@ -659,15 +552,15 @@ function SiteFooter({
       <footer
         id="site-footer"
         aria-labelledby="site-footer-heading"
-        className={`relative isolate flex min-h-[100dvh] w-full max-w-full shrink-0 flex-col overflow-hidden bg-blue-700 pt-[calc(var(--navbar-height,5.5rem)+0.75rem)] text-white lg:h-[100dvh] ${className}`}
+        className={`relative isolate flex min-h-[100dvh] w-full max-w-full shrink-0 flex-col overflow-hidden bg-blue-700 pt-[calc(var(--navbar-height,5.5rem)+0.75rem)] text-white  ${className}`}
       >
         <h2 id="site-footer-heading" className="sr-only">
           {BRAND_NAME} site footer
         </h2>
 
-        <div className="flex min-h-0 w-full flex-1 flex-col justify-between gap-6 px-5 sm:px-8 lg:gap-[2vh] lg:px-14 xl:px-20">
+        <div className="flex min-h-0 w-full flex-1 flex-col justify-between gap-0 px-5 sm:px-8 lg:px-14 xl:px-20">
           {/* ── MAIN: headline + browse | tour select + contact ── */}
-          <div className="grid flex-1 content-center gap-6 py-6 lg:grid-cols-[1.15fr_1fr] lg:py-0 lg:items-center lg:gap-16">
+          <div className="grid flex-1 content-center gap-6 py-10 lg:grid-cols-[1.15fr_1fr] lg:py-10 lg:items-center lg:gap-16">
             <div className="min-w-0">
               <p
                 id="footer-brand-heading"
@@ -687,10 +580,27 @@ function SiteFooter({
                 />
               </Link>
 
-              <nav aria-labelledby="footer-policies" className="mt-6 hidden lg:mt-[3vh] lg:block">
+
+            </div>
+
+            <div className="min-w-0">
+              {/* TourSelect sits straight on the blue (no white card);
+                  its own outer padding is cancelled so only its pill shows. */}
+              <div className="[&>div:first-child]:p-0">
+                <TourSelect />
+              </div>
+
+
+            </div>
+          </div>
+
+          {/* Practical information, grouped separately from the tour CTA. */}
+          <div className="grid gap-7 border-t border-white/20 py-6 lg:grid-cols-[1.15fr_1fr] lg:gap-16">
+            <div>
+              <nav aria-labelledby="footer-policies" className="">
                 <h3
                   id="footer-policies"
-                  className="mb-1 font-bitter text-sm font-semibold text-blue-100"
+                  className="mb-3 font-bitter text-xs font-bold uppercase tracking-widest text-blue-100"
                 >
                   Before you book
                 </h3>
@@ -708,21 +618,19 @@ function SiteFooter({
                 </ul>
               </nav>
             </div>
-
             <div className="min-w-0">
-              {/* TourSelect sits straight on the blue (no white card);
-                  its own outer padding is cancelled so only its pill shows. */}
-              <div className="[&>div:first-child]:p-0">
-                <TourSelect />
+              <h3 className="mb-3 font-bitter text-xs font-bold uppercase tracking-widest text-blue-100">Get in touch</h3>
+              <div className="flex flex-wrap gap-x-5 gap-y-2 font-bitter text-sm text-white">
+                <a href={`mailto:${CONTACT_EMAIL}`} className={`inline-flex items-center gap-2 hover:underline ${focusRingLight}`}><Icon name="mail" />{CONTACT_EMAIL}</a>
+                <a href={`tel:${CONTACT_TEL}`} className={`inline-flex items-center gap-2 hover:underline ${focusRingLight}`}><Icon name="phone" />{CONTACT_TEL}</a>
               </div>
-
               {/* WhatsApp underneath, Instagram QR beside it */}
-              <div className="mt-3 grid grid-cols-2 gap-3 sm:flex sm:items-stretch">
+              <div className="mt-4 flex flex-wrap items-stretch gap-2">
                 <a
                   href={WHATSAPP_URL}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className={`inline-flex min-h-14 flex-1 items-center justify-center gap-2 rounded-2xl bg-green-500 px-4 sm:px-5 font-bitter text-sm font-bold text-white transition-colors duration-200 hover:bg-green-400 motion-reduce:transition-none ${focusRingLight}`}
+                  className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-green-600 px-4 sm:px-5 font-bitter text-sm font-bold text-white transition-colors duration-200 hover:bg-green-700 motion-reduce:transition-none ${focusRingLight}`}
                 >
                   <WhatsAppIcon className="h-5 w-5" />
                   Chat on WhatsApp
@@ -734,7 +642,7 @@ function SiteFooter({
                   href={INSTAGRAM_URL}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className={`flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-blue-600 px-4 font-bitter text-sm font-bold text-white transition-colors duration-200 hover:bg-blue-500 sm:hidden ${focusRingLight}`}
+                  className={`flex min-h-11 items-center justify-center gap-2 rounded-lg border border-white/25 bg-white/10 px-4 font-bitter text-sm font-bold text-white transition-colors duration-200 hover:bg-blue-500 sm:hidden ${focusRingLight}`}
                 >
                   <Icon name="instagram" className="h-5 w-5" />
                   Instagram
@@ -746,13 +654,13 @@ function SiteFooter({
                   type="button"
                   onClick={openQr}
                   aria-haspopup="dialog"
-                  className={`group hidden items-center gap-3 rounded-2xl bg-blue-600 p-2 pr-5 sm:flex text-left transition-colors duration-200 hover:bg-blue-500 motion-reduce:transition-none ${focusRingLight}`}
+                  className={`group hidden items-center gap-3 rounded-lg border border-white/25 bg-white/10 p-2 pr-5 sm:flex text-left transition-colors duration-200 hover:bg-blue-500 motion-reduce:transition-none ${focusRingLight}`}
                 >
                   <img
                     src={INSTAGRAM_QR}
                     alt=""
                     loading="lazy"
-                    className="h-12 w-12 shrink-0 rounded-lg bg-white object-contain p-1"
+                    className="h-8 w-8 shrink-0 rounded-lg bg-white object-contain p-1"
                   />
                   <span className="flex items-center gap-1.5 font-bitter text-sm font-bold text-white">
                     <Icon name="instagram" className="h-4 w-4 text-blue-100" />
@@ -762,36 +670,16 @@ function SiteFooter({
               </div>
             </div>
           </div>
-
-          {/* ── TRUST: affiliations + payments ──
-              White strip with the Table Mountain cutout along the bottom edge.
-              Negative margins cancel the parent's horizontal padding so it runs
-              edge to edge; matching padding keeps content aligned. The mountain
-              fades in from the left (near white) to full strength on the right. */}
-          <div className="relative -mx-5 hidden shrink-0 overflow-hidden border-t border-blue-500 bg-white px-5 sm:-mx-8 sm:px-8 md:block lg:-mx-14 lg:px-14 xl:-mx-20 xl:px-20" style={{ minHeight: "min(8.6vw, 18vh)" }}>
-            {/* Mountain as a CSS background (not an <img>) so any global img
-                rules (fade-ins, lazy reveals, opacity resets) can't hide it */}
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 z-0 translate-y-2"
-              style={{
-                backgroundImage: `url("${trustBgImage}")`,
-                backgroundRepeat: "no-repeat",
-                backgroundSize: "100% auto",
-                backgroundPosition: "center bottom",
-              }}
-            />
-            {/* Left-to-right white fade (instead of an image mask, which can
-                fail to repaint): near white behind the logos, clear on the right */}
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 z-[1] bg-gradient-to-r from-white from-10% via-white/80 to-transparent"
-            />
-
-            <div className="relative z-10 flex flex-col gap-4 py-5 lg:flex-row lg:items-center lg:justify-between lg:gap-8">
+          {/* Shared sky background for affiliations. */}
+          <div className="relative isolate -mx-5 shrink-0 overflow-hidden bg-sky-100 px-5 sm:-mx-8 sm:px-8 lg:-mx-14 lg:px-14 xl:-mx-20 xl:px-20">
+            <SkyBackground />
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-gradient-to-r from-white/95 via-white/75 to-white/80" />
+            <div className="relative z-10 mx-auto max-w-3xl py-7 text-center text-neutral-900">
+              <div>
+              <h3 className="mb-3 font-bitter text-xs font-bold uppercase tracking-widest text-neutral-700">Our affiliations</h3>
               <ul
                 aria-label="Affiliations"
-                className="flex flex-wrap items-center gap-3 lg:gap-4"
+                className="grid grid-cols-3 items-start gap-3 sm:gap-8"
               >
                 {affiliations.map((affiliation) => {
                   const { label, logo, href, certificate } = affiliation;
@@ -801,14 +689,14 @@ function SiteFooter({
                       alt={label}
                       loading="lazy"
                       decoding="async"
-                      className="h-[clamp(2.5rem,6vh,3.5rem)] w-auto max-w-[170px] object-contain"
+                      className="h-12 w-full max-w-[150px] object-contain sm:h-16"
                     />
                   );
 
                   return (
                     <li
                       key={label}
-                      className="flex items-center px-1 py-1"
+                      className="flex min-w-0 flex-col items-center justify-center px-1 py-1"
                     >
                       {certificate ? (
                         <button
@@ -845,50 +733,20 @@ function SiteFooter({
                 })}
               </ul>
 
-              <ul
-                aria-label="Accepted payment methods"
-                className="flex flex-wrap items-center gap-2"
-              >
-                {paymentMethods.map((method) => (
-                  <PaymentBadge key={method.glyph} {...method} />
-                ))}
-              </ul>
+              </div>
             </div>
           </div>
         </div>
 
-        {/* Wordmark band (desktop, tall screens only). Fades out toward the bottom. */}
-        <div
-          aria-hidden="true"
-          className="relative hidden shrink-0 overflow-hidden lg:[@media(min-height:860px)]:block"
-        >
-          <img
-            src={footerBgImage}
-            alt=""
-            loading="lazy"
-            decoding="async"
-            className="absolute inset-0 h-full w-full object-cover opacity-40"
-            style={{
-              WebkitMaskImage: "linear-gradient(to bottom, #000 0%, transparent 100%)",
-              maskImage: "linear-gradient(to bottom, #000 0%, transparent 100%)",
-            }}
-          />
-          <div className="sf-wordmark relative select-none whitespace-nowrap text-center font-frank text-[min(11vw,10vh)] font-bold leading-[0.85] tracking-tighter">
-            Cape Frontier
-          </div>
-        </div>
-
         {/* ── BOTTOM BAR: white, black text, back to top ──── */}
-        <div className="shrink-0 border-t-4 border-blue-400 bg-white px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4 text-black sm:px-8 lg:px-14 xl:px-20">
-          <div className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-2 lg:flex lg:gap-6">
+        <div className="shrink-0 border-t border-neutral-200 bg-white px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4 text-black sm:px-8 lg:px-14 xl:px-20">
+          <div className="grid grid-cols-1 items-center gap-3 text-center lg:grid-cols-[1fr_auto_auto] lg:gap-6 lg:text-left">
             <div className="min-w-0 font-bitter">
               <p className="text-[13px] font-bold leading-tight text-black sm:text-sm">
                 © {new Date().getFullYear()} {BRAND_NAME}
               </p>
               <p className="mt-0.5 flex flex-wrap items-center gap-x-1 text-xs text-black sm:text-[13px]">
-                Designed and built with
-                <HeartIcon className="h-[18px] w-[18px] shrink-0 text-rose-500" />
-                by
+                Designed and built by
                 <span className="font-bold text-blue-700">
                   F. Viljoen &amp; Conversites
                 </span>
@@ -898,7 +756,7 @@ function SiteFooter({
             <button
               type="button"
               onClick={scrollToTop}
-              className={`group inline-flex min-h-11 items-center gap-2 rounded-full bg-blue-600 px-5 font-bitter text-sm font-bold text-white transition duration-200 hover:bg-blue-700 active:scale-95 motion-reduce:transition-none lg:order-3 ${focusRing}`}
+              className={`group inline-flex min-h-11 justify-self-center items-center gap-2 rounded-full border border-neutral-200 bg-white px-5 font-bitter text-sm font-bold text-neutral-800 transition duration-200 hover:bg-neutral-100 active:scale-95 motion-reduce:transition-none lg:order-3 ${focusRing}`}
             >
               Back to top
               <Icon
@@ -907,10 +765,10 @@ function SiteFooter({
               />
             </button>
 
-            <nav aria-label="Legal" className="col-span-2 lg:order-2 lg:ml-auto">
-              <ul className="flex flex-wrap items-center gap-1 lg:justify-end">
+            <nav aria-label="Legal" className="lg:order-2">
+              <ul className="flex flex-wrap items-center justify-center gap-1">
                 {legalLinks.map((item, i) => (
-                  <li key={item.label} className={i > 1 ? "hidden sm:block" : undefined}>
+                  <li key={item.label} className="">
                     {renderLink(item, legalLinkClass)}
                   </li>
                 ))}

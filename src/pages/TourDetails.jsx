@@ -6,13 +6,12 @@ import React, {
   useRef,
   useState,
 } from "react";
-import { useParams, useNavigate, useLocation } from "react-router-dom";
+import { useParams, useLocation } from "react-router-dom";
 import { gsap } from "gsap";
 import { ScrollToPlugin } from "gsap/ScrollToPlugin";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { tours } from "../data/tours";
 import Booking from "../components/Booking/Booking.jsx";
-import ContactPlatforms from "/src/components/ContactPlatforms.jsx";
 import SiteFooter from "/src/components/SiteFooter.jsx";
 import { useLoadingNavigate } from "/src/components/useLoadingNavigate.jsx";
 import { resolveTourImage as resolveImage } from "../utils/ImageLoader";
@@ -55,7 +54,6 @@ import TourFAQ from "../components/TourDetails/TourFAQ";
 
 gsap.registerPlugin(ScrollToPlugin, ScrollTrigger);
 
-const PIN_TOP_OFFSET = 96;
 
 const PHOTO_INBOX_EMAIL = "admin@cape-frontier.co.za";
 
@@ -91,58 +89,6 @@ const formatTimeWithPeriod = (value = "") => {
   );
 };
 
-const getAllTourGalleryImages = (tour) => {
-  if (!tour) return [];
-
-  let destinationImages = [];
-
-  if (Array.isArray(tour.destinationGalleries)) {
-    destinationImages = tour.destinationGalleries.flatMap(
-      (destination) => destination.images || [],
-    );
-  } else if (
-    tour.destinationGalleries &&
-    typeof tour.destinationGalleries === "object"
-  ) {
-    destinationImages = Object.values(tour.destinationGalleries).flat();
-  }
-
-  return [
-    tour.image,
-    ...(tour.images || []),
-    ...destinationImages,
-    ...(tour.stops || [])
-      .filter((stop) => stop.id !== "pickup" && stop.id !== "return")
-      .flatMap((stop) => stop.images || []),
-  ]
-    .filter(Boolean)
-    .filter((src, index, array) => array.indexOf(src) === index);
-};
-
-const formatBadgeLabel = (value = "") =>
-  String(value)
-    .replace(/[-_]+/g, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .replace(/\b\w/g, (letter) => letter.toUpperCase());
-
-const getHeroBadges = (tour) => {
-  if (!tour) return [];
-
-  const badges = [tour.category, tour.duration, tour.type]
-    .map(formatBadgeLabel)
-    .filter(Boolean);
-
-  const seen = new Set();
-
-  return badges.filter((badge) => {
-    const key = badge.toLowerCase().replace(/[^a-z0-9]/g, "");
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
-};
-
 const getRelatedTours = (tour) => {
   if (!tour) return [];
 
@@ -169,26 +115,6 @@ const getRelatedTours = (tour) => {
 
   return [...sameType, ...sameCategory, ...capeTownFallback].slice(0, 3);
 };
-
-const BookingIcon = ({ className = "h-4 w-4" }) => (
-  <svg
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2.2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    aria-hidden="true"
-  >
-    <path d="M8 6h13" />
-    <path d="M8 12h13" />
-    <path d="M8 18h13" />
-    <path d="m3 6 1 1 2-2" />
-    <path d="m3 12 1 1 2-2" />
-    <path d="m3 18 1 1 2-2" />
-  </svg>
-);
 
 const RouteIcon = ({ className = "h-4 w-4" }) => (
   <svg
@@ -417,11 +343,6 @@ export function CollapsibleBlock({
     return () => observer.disconnect();
   }, [hideInnerHeading, hideTextsKey]);
 
-  const handleTransitionEnd = (event) => {
-    if (event.target !== event.currentTarget) return;
-    ScrollTrigger.refresh();
-  };
-
   return (
     <section>
       {eyebrow && (
@@ -473,9 +394,8 @@ export function CollapsibleBlock({
 
       <div
         id={panelId}
-        onTransitionEnd={handleTransitionEnd}
-        className={`grid transition-[grid-template-rows,opacity] duration-300 ease-in-out ${
-          open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
+        className={`grid motion-reduce:transition-none transition-[grid-template-rows] duration-300 ease-in-out ${
+          open ? "grid-rows-[1fr]" : "grid-rows-[0fr]"
         }`}
       >
         <div
@@ -509,67 +429,14 @@ export default function TourDetails() {
 
   const mobileBookingRef = useRef(null);
   const desktopBookingRef = useRef(null);
-  const readyCardRef = useRef(null);
-  const contentColumnRef = useRef(null);
-  const desktopContentSectionRef = useRef(null);
-
-  const itinerarySectionRef = useRef(null);
-  const itineraryPinRef = useRef(null);
-  const itineraryTextRefs = useRef([]);
-  const itineraryImageRefs = useRef([]);
-  const activeItineraryIndexRef = useRef(0);
-
-  const [activeItineraryIndex, setActiveItineraryIndex] = useState(0);
+  const sidebarRef = useRef(null);
+  const contentSectionRef = useRef(null);
 
   const [isCompactLayout, setIsCompactLayout] = useState(() => {
     if (typeof window === "undefined") return false;
     return window.matchMedia("(max-width: 1023px)").matches;
   });
-  const [showAllGalleryImages, setShowAllGalleryImages] = useState(false);
-  const [mobileGalleryVisibleCount, setMobileGalleryVisibleCount] = useState(3);
-
   const tour = tours.find((item) => item.slug === slug);
-
-  const galleryImages = useMemo(() => {
-    if (!tour) return [];
-    return getAllTourGalleryImages(tour);
-  }, [tour]);
-
-  const visibleGalleryImages = useMemo(() => {
-    if (galleryImages.length <= 9) return galleryImages;
-    return galleryImages.slice(0, 8);
-  }, [galleryImages]);
-
-  const extraGalleryImages = useMemo(() => {
-    if (galleryImages.length <= 9) return [];
-    return galleryImages.slice(8);
-  }, [galleryImages]);
-
-  const hiddenGalleryCount = extraGalleryImages.length;
-  const hasHiddenGalleryImages = hiddenGalleryCount > 0;
-
-  const mobileHiddenGalleryCount = Math.max(
-    galleryImages.length - mobileGalleryVisibleCount,
-    0,
-  );
-
-  const hasMoreMobileGalleryImages =
-    isCompactLayout && mobileHiddenGalleryCount > 0;
-
-  const galleryImagesForLayout = useMemo(() => {
-    if (isCompactLayout) {
-      return galleryImages.slice(0, mobileGalleryVisibleCount);
-    }
-
-    return visibleGalleryImages;
-  }, [
-    galleryImages,
-    isCompactLayout,
-    mobileGalleryVisibleCount,
-    visibleGalleryImages,
-  ]);
-
-  const heroBadges = useMemo(() => getHeroBadges(tour), [tour]);
 
   const relatedTours = useMemo(() => getRelatedTours(tour), [tour]);
 
@@ -599,201 +466,36 @@ export default function TourDetails() {
     };
   }, []);
 
-  useEffect(() => {
-    setShowAllGalleryImages(false);
-    setMobileGalleryVisibleCount(3);
-    activeItineraryIndexRef.current = 0;
-    setActiveItineraryIndex(0);
-  }, [slug]);
-
   useLayoutEffect(() => {
-    if (!tour || !readyCardRef.current || !desktopContentSectionRef.current)
-      return;
-
-    const mm = gsap.matchMedia();
-
-    mm.add("(min-width: 1024px)", () => {
+    if (!tour || !sidebarRef.current || !contentSectionRef.current) return;
+    const panel = sidebarRef.current;
+    const section = contentSectionRef.current;
+    const media = gsap.matchMedia();
+    media.add("(min-width: 1024px)", () => {
       const trigger = ScrollTrigger.create({
-        trigger: readyCardRef.current,
-        start: `top ${PIN_TOP_OFFSET}px`,
-        endTrigger: desktopContentSectionRef.current,
-        end: () => {
-          const pinnedHeight = readyCardRef.current?.offsetHeight || 0;
-          return `bottom ${PIN_TOP_OFFSET + pinnedHeight + 24}px`;
-        },
+        trigger: panel,
+        start: "top 96px",
+        endTrigger: section,
+        end: () => `bottom ${96 + panel.offsetHeight + 24}px`,
         pin: true,
         pinSpacing: false,
         anticipatePin: 1,
         invalidateOnRefresh: true,
       });
-
-      ScrollTrigger.refresh();
-
-      return () => trigger.kill();
-    });
-
-    return () => mm.revert();
-  }, [tour]);
-
-  useLayoutEffect(() => {
-    if (!tour || !itineraryPinRef.current || !itinerarySectionRef.current) {
-      return;
-    }
-
-    const textFrames = itineraryTextRefs.current.filter(Boolean);
-    const imageFrames = itineraryImageRefs.current.filter(Boolean);
-
-    if (textFrames.length < 2 || imageFrames.length < 2) return;
-
-    const mm = gsap.matchMedia();
-
-    mm.add("(min-width: 1024px)", () => {
-      const stopCount = textFrames.length;
-      const snapStep = 1 / Math.max(stopCount - 1, 1);
-
-      gsap.set(textFrames, {
-        position: "absolute",
-        inset: 0,
-        autoAlpha: 0,
-        y: 26,
-        filter: "blur(1px)",
-        pointerEvents: "none",
-        willChange: "transform, opacity, filter",
+      let frame = 0;
+      const observer = new ResizeObserver(() => {
+        cancelAnimationFrame(frame);
+        frame = requestAnimationFrame(() => ScrollTrigger.refresh());
       });
-
-      gsap.set(textFrames[0], {
-        autoAlpha: 1,
-        y: 0,
-        filter: "blur(0px)",
-        pointerEvents: "auto",
-      });
-
-      gsap.set(imageFrames, {
-        position: "absolute",
-        inset: 0,
-        xPercent: 105,
-        opacity: 1,
-        scale: 0.98,
-        willChange: "transform",
-      });
-
-      gsap.set(imageFrames[0], {
-        xPercent: 0,
-        scale: 1,
-      });
-
-      const tl = gsap.timeline({
-        scrollTrigger: {
-          trigger: itinerarySectionRef.current,
-          start: "top top",
-          end: () => `+=${Math.max(stopCount - 1, 1) * 560}`,
-          pin: itineraryPinRef.current,
-          pinSpacing: true,
-          scrub: 0.35,
-          anticipatePin: 1,
-          invalidateOnRefresh: true,
-          snap: {
-            snapTo: (progress) => Math.round(progress / snapStep) * snapStep,
-            duration: { min: 0.08, max: 0.22 },
-            delay: 0.01,
-            ease: "power3.out",
-          },
-          onUpdate: (self) => {
-            const nextIndex = Math.max(
-              0,
-              Math.min(
-                stopCount - 1,
-                Math.round(self.progress * (stopCount - 1)),
-              ),
-            );
-
-            if (activeItineraryIndexRef.current !== nextIndex) {
-              activeItineraryIndexRef.current = nextIndex;
-              setActiveItineraryIndex(nextIndex);
-            }
-          },
-        },
-      });
-
-      tl.addLabel("stop-0", 0);
-
-      textFrames.forEach((frame, index) => {
-        if (index === 0) return;
-
-        const previousText = textFrames[index - 1];
-        const currentText = textFrames[index];
-        const previousImage = imageFrames[index - 1];
-        const currentImage = imageFrames[index];
-
-        const transitionStart = index - 0.42;
-
-        tl.addLabel(`stop-${index}`, index);
-
-        tl.to(
-          previousText,
-          {
-            y: -24,
-            autoAlpha: 0,
-            filter: "blur(1px)",
-            pointerEvents: "none",
-            duration: 0.18,
-            ease: "none",
-          },
-          transitionStart,
-        );
-
-        tl.to(
-          currentText,
-          {
-            y: 0,
-            autoAlpha: 1,
-            filter: "blur(0px)",
-            pointerEvents: "auto",
-            duration: 0.18,
-            ease: "none",
-          },
-          transitionStart + 0.14,
-        );
-
-        tl.to(
-          previousImage,
-          {
-            xPercent: -105,
-            scale: 0.98,
-            duration: 0.34,
-            ease: "none",
-          },
-          transitionStart,
-        );
-
-        tl.to(
-          currentImage,
-          {
-            xPercent: 0,
-            scale: 1,
-            duration: 0.34,
-            ease: "none",
-          },
-          transitionStart,
-        );
-      });
-
-      tl.to({}, { duration: 0.15 }, stopCount - 1);
-
-      ScrollTrigger.refresh();
-
+      observer.observe(section);
+      observer.observe(panel);
       return () => {
-        tl.scrollTrigger?.kill();
-        tl.kill();
-
-        gsap.set([...textFrames, ...imageFrames], {
-          clearProps:
-            "position,inset,transform,opacity,visibility,filter,pointerEvents,willChange,scale",
-        });
+        observer.disconnect();
+        cancelAnimationFrame(frame);
+        trigger.kill();
       };
     });
-
-    return () => mm.revert();
+    return () => media.revert();
   }, [tour]);
 
   useEffect(() => {
@@ -877,17 +579,6 @@ export default function TourDetails() {
     });
   };
 
-  const scrollToItinerary = () => {
-    gsap.to(window, {
-      scrollTo: {
-        y: "#itinerary",
-        offsetY: 0,
-      },
-      duration: 1,
-      ease: "expo.inOut",
-    });
-  };
-
   const goBackToPreviousScroll = () => {
     if (window.history.length > 1) {
       navigate(-1);
@@ -895,32 +586,6 @@ export default function TourDetails() {
     }
 
     navigate("/");
-  };
-
-  const toggleGalleryImages = () => {
-    setShowAllGalleryImages((current) => !current);
-
-    requestAnimationFrame(() => {
-      ScrollTrigger.refresh();
-    });
-
-    window.setTimeout(() => {
-      ScrollTrigger.refresh();
-    }, 260);
-  };
-
-  const showMoreMobileGalleryImages = () => {
-    setMobileGalleryVisibleCount((current) =>
-      Math.min(current + 3, galleryImages.length),
-    );
-
-    requestAnimationFrame(() => {
-      ScrollTrigger.refresh();
-    });
-
-    window.setTimeout(() => {
-      ScrollTrigger.refresh();
-    }, 260);
   };
 
   const { title: seoTitle, description: seoDescription } = getTourSeo(tour);
@@ -937,21 +602,7 @@ export default function TourDetails() {
       />
 
       <main className="bg-white text-black">
-        <style>{`
-        .short-screen-route-skip {
-          display: none;
-        }
 
-        @media (min-width: 1024px) and (max-height: 599px) {
-          .normal-route-skip {
-            display: none !important;
-          }
-
-          .short-screen-route-skip {
-            display: flex;
-          }
-        }
-      `}</style>
 
         {/* HERO */}
         <div className="relative">
@@ -1017,13 +668,22 @@ export default function TourDetails() {
           </button>
         </div>
 
+        {/* Single-day route, directly below the navigation buttons. */}
+        {!tour.itinerary && tour.stops?.length > 0 && (
+          <section id="itinerary" className="scroll-mt-28 bg-[#faf9f7] py-6 sm:py-8">
+            <div className="mx-auto max-w-6xl px-4 sm:px-5">
+              <DayStops key={tour.slug} tour={tour} />
+            </div>
+          </section>
+        )}
+
         {/* TOUR CONTENT: PRICING,  */}
         <section
-          ref={desktopContentSectionRef}
-          className="mx-auto grid max-w-6xl grid-cols-1 gap-8 px-4 pt-12 pb-12 sm:px-5 lg:px-5 lg:pt-20 lg:pb-26 lg:grid-cols-[1.32fr_0.68fr] xl:gap-10"
+          ref={contentSectionRef}
+          className="mx-auto grid max-w-6xl grid-cols-1 gap-8 px-4 pt-12 pb-12 sm:px-5 lg:px-5 lg:pt-20 lg:pb-26 lg:grid-cols-[minmax(0,1fr)_minmax(280px,340px)] xl:gap-10"
         >
           {/* Content */}
-          <div ref={contentColumnRef} className="space-y-9">
+          <div className="space-y-9">
             {/* DESCRIPTION */}
             <ContentBlock
               eyebrow="Overview"
@@ -1260,155 +920,22 @@ export default function TourDetails() {
             </section>
           </div>
 
-          {/* SIDEBAR */}
-          <aside className="hidden h-fit lg:block">
-            <div ref={readyCardRef} className="space-y-6">
-              <section className="relative overflow-hidden rounded-[1.35rem] border border-blue-100 shadow-[0_18px_50px_rgba(37,99,235,0.12)]">
-                <img
-                  src={resolveImage(tour.image)}
-                  alt=""
-                  aria-hidden="true"
-                  loading="lazy"
-                  decoding="async"
-                  className="absolute inset-0 h-full w-full object-cover"
-                />
-
-                <div className="absolute inset-0 bg-gradient-to-b from-neutral-950/80 via-neutral-950/70 to-blue-900/55" />
-
-                <div className="relative p-5">
-                  <h3 className="font-frank text-3xl font-bold leading-[1.05] text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.35)]">
-                    Ready to book your tour?
-                  </h3>
-
-                  <p className="mt-3 font-bitter text-sm leading-relaxed text-white/90">
-                    Secure your spot on this experience. Fill in a quick request
-                    and we'll confirm availability.
-                  </p>
-
-                  <button
-                    type="button"
-                    onClick={scrollToBooking}
-                    className="bg-white border-blue-500 border group mt-5 flex w-full items-center justify-center gap-2 rounded-full px-6 py-3.5 font-bitter text-sm font-semibold text-black/90 shadow-[0_8px_24px_rgba(37,99,235,0.18)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_30px_rgba(37,99,235,0.24)]"
-                  >
-                    <BookingIcon />
-
-                    <span>Book now</span>
-
-                    <span
-                      aria-hidden="true"
-                      className="text-base transition-transform duration-200 group-hover:translate-x-0.5"
-                    >
-                      →
-                    </span>
-                  </button>
-                </div>
-              </section>
-
-              {relatedTours.length > 0 && (
-                <section className="border-t border-neutral-200 pt-5">
-                  <div className="flex items-end justify-between">
-                    <div>
-                      <p className="font-bitter text-[10px] font-bold uppercase tracking-[0.18em] text-blue-600">
-                        Explore more
-                      </p>
-
-                      <h3 className="mt-1 font-frank text-xl font-bold leading-tight text-neutral-900">
-                        Related tours
-                      </h3>
-                    </div>
-
-                    <span className="font-bitter text-[10px] font-semibold text-neutral-400">
-                      {relatedTours.length}
-                    </span>
-                  </div>
-
-                  <div className="mt-3 space-y-2">
-                    {relatedTours.map((item) => (
-                      <RelatedTourCard
-                        key={item.slug}
-                        tour={item}
-                        onClick={() => navigate(`/tours/${item.slug}`)}
-                      />
-                    ))}
-                  </div>
-                </section>
-              )}
+          {/* Desktop sidebar pins only within the main content section. */}
+          <aside className="hidden min-w-0 self-start lg:block" aria-label="Booking and related tours">
+            <div ref={sidebarRef} className="max-h-[calc(100dvh-7.5rem)] overflow-y-auto overscroll-y-auto">
+              <TourRequestPanel relatedTours={relatedTours} scrollToBooking={scrollToBooking} navigate={navigate} />
             </div>
           </aside>
         </section>
 
-        {/* STOPS / ITINERARY */}
-        {tour.stops?.length > 0 ? (
-          <section
-            ref={itinerarySectionRef}
-            id="itinerary"
-            className="overflow-hidden border-y border-blue-100 bg-blue-50/45"
-          >
-            <div
-              ref={itineraryPinRef}
-              className="mx-auto max-w-6xl px-4 py-26 lg:px-5"
-            >
-              {/* DESKTOP */}
-              <div className="hidden lg:grid lg:grid-cols-[0.96fr_1.04fr] lg:items-start lg:gap-8">
-                {/* STOP INFORMATION */}
-                <div className="relative min-h-[460px] overflow-hidden rounded-[1.5rem] border border-blue-100 bg-white p-7 shadow-[0_20px_65px_rgba(37,99,235,0.08)] lg:min-h-[500px] lg:p-8">
-                  {tour.stops.map((stop, index) => (
-                    <div
-                      key={`${stop.id || stop.name}-text-${index}`}
-                      ref={(el) => {
-                        itineraryTextRefs.current[index] = el;
-                      }}
-                      className="relative"
-                    >
-                      <ItineraryTextFrame
-                        stop={stop}
-                        index={index}
-                        activeTime={tour.stops[activeItineraryIndex]?.time}
-                      />
-                    </div>
-                  ))}
-                </div>
-
-                {/* STOP IMAGES */}
-                <div className="space-y-6">
-                  <div className="relative min-h-[460px] overflow-hidden rounded-[1.5rem] lg:min-h-[500px]">
-                    {tour.stops.map((stop, index) => (
-                      <div
-                        key={`${stop.id || stop.name}-image-${index}`}
-                        ref={(el) => {
-                          itineraryImageRefs.current[index] = el;
-                        }}
-                        className="relative h-full"
-                      >
-                        <ItineraryImageFrame
-                          tour={tour}
-                          stop={stop}
-                          index={index}
-                        />
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              {/* MOBILE / TABLET */}
-              <div className="mt-8 lg:hidden">
-                <MobileItineraryCarousel tour={tour} stops={tour.stops} />
-              </div>
-
-              <div className="mt-6 lg:hidden">
-                <MobileRequestCard
-                  tour={tour}
-                  relatedTours={relatedTours}
-                  scrollToBooking={scrollToBooking}
-                  navigate={navigate}
-                />
-              </div>
-            </div>
-          </section>
-        ) : tour.itinerary ? (
-          <TourItinerary itinerary={tour.itinerary} imageFolder={tour.imageFolder}/>
+        {/* Multi-day itinerary retains its original image-rich component. */}
+        {tour.itinerary ? (
+          <TourItinerary itinerary={tour.itinerary} imageFolder={tour.imageFolder} />
         ) : null}
+
+        <div className="mx-auto max-w-6xl px-4 pb-6 sm:px-5 lg:hidden">
+          <TourRequestPanel relatedTours={relatedTours} scrollToBooking={scrollToBooking} navigate={navigate} />
+        </div>
 
         {/* BOOKING FORM AT BOTTOM */}
         <section
@@ -1541,36 +1068,23 @@ function TickCard({ text }) {
   );
 }
 
-function MobileRequestCard({ tour, relatedTours, scrollToBooking, navigate }) {
+function TourRequestPanel({ relatedTours, scrollToBooking, navigate }) {
   return (
-    <div className="rounded-[1.25rem] border border-blue-100 bg-white p-4 shadow-[0_14px_36px_rgba(37,99,235,0.08)]">
-      {/* Removed the redundant title and "read to book" text */}
-
-      <button
-        type="button"
-        onClick={scrollToBooking}
-        className="hero-gradient flex w-full items-center justify-center gap-2 rounded-full px-6 py-3 font-bitter text-sm font-semibold text-white"
-      >
-        <BookingIcon />
-        Book now
-      </button>
-
+    <div className="rounded-xl border border-neutral-200 bg-[#faf9f7] p-5 font-bitter">
+      <section>
+        <button type="button" onClick={scrollToBooking} className="group flex w-full items-center justify-between rounded-md bg-blue-600 px-4 py-3 text-sm font-semibold text-white transition-[background-color,transform] duration-300 ease-out hover:-translate-y-0.5 hover:bg-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 motion-reduce:transform-none">
+          Request a booking
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1 motion-reduce:transform-none" aria-hidden="true"><path d="M5 12h14m-7-7 7 7-7 7" /></svg>
+        </button>
+        <p className="mt-3 text-xs leading-relaxed text-neutral-500">We'll confirm availability after receiving your request.</p>
+      </section>
       {relatedTours.length > 0 && (
-        <div className="mt-5">
-          <p className="font-bitter text-[10px] font-bold uppercase tracking-[0.18em] text-blue-600">
-            Related tours
-          </p>
-
-          <div className="mt-3 space-y-2">
-            {relatedTours.slice(0, 3).map((item) => (
-              <RelatedTourCard
-                key={item.slug}
-                tour={item}
-                onClick={() => navigate(`/tours/${item.slug}`)}
-              />
-            ))}
+        <section className="mt-5 border-t border-neutral-200 pt-4">
+          <h3 className="text-sm font-bold text-neutral-900">Related tours</h3>
+          <div className="mt-2 divide-y divide-neutral-200">
+            {relatedTours.map(item => <RelatedTourCard key={item.slug} tour={item} onClick={() => navigate(`/tours/${item.slug}`)} />)}
           </div>
-        </div>
+        </section>
       )}
     </div>
   );
@@ -1581,18 +1095,18 @@ function RelatedTourCard({ tour, onClick }) {
     <button
       type="button"
       onClick={onClick}
-      className="group flex w-full items-center gap-3 rounded-[1rem] border border-blue-100 bg-white p-2 text-left transition hover:-translate-y-0.5 hover:border-blue-200"
+      className="group flex w-full items-center gap-3 bg-transparent py-3 text-left transition-colors duration-300 hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300"
     >
       <img
         src={resolveImage(tour.image)}
         alt=""
-        className="h-14 w-16 shrink-0 rounded-[0.8rem] object-cover"
+        className="h-12 w-14 shrink-0 rounded-md object-cover"
         loading="lazy"
         decoding="async"
       />
 
       <div className="min-w-0 flex-1">
-        <p className="truncate font-bitter text-xs font-bold text-neutral-950">
+        <p className="font-bitter text-xs font-bold leading-snug text-neutral-950">
           {tour.title}
         </p>
         <p className="mt-1 truncate font-bitter text-[10px] text-blue-500">
@@ -1600,405 +1114,116 @@ function RelatedTourCard({ tour, onClick }) {
         </p>
       </div>
 
-      <RouteIcon className="h-4 w-4 shrink-0 text-blue-500 transition group-hover:translate-x-0.5" />
+      <RouteIcon className="h-4 w-4 shrink-0 text-blue-500 transition-transform duration-300 group-hover:translate-x-1 motion-reduce:transform-none" />
     </button>
   );
 }
 
-function getTimeParts(value = "") {
-  const formatted = formatTimeWithPeriod(value);
-
-  if (!formatted) {
-    return {
-      hour: "--",
-      minute: "--",
-      period: "",
-      label: "",
-    };
-  }
-
-  const match = formatted.match(/\b(\d{1,2})(?::(\d{2}))?\s*(AM|PM)?\b/i);
-
-  if (!match) {
-    return {
-      hour: formatted,
-      minute: "",
-      period: "",
-      label: formatted,
-    };
-  }
-
-  return {
-    hour: match[1],
-    minute: match[2] || "00",
-    period: (match[3] || "").toUpperCase(),
-    label: formatted,
-  };
-}
-
-function AnimatedStopTime({ time }) {
-  const nextParts = useMemo(() => getTimeParts(time), [time]);
-  const [displayParts, setDisplayParts] = useState(nextParts);
-  const displayPartsRef = useRef(nextParts);
-
-  const hourRef = useRef(null);
-  const minuteRef = useRef(null);
-  const periodRef = useRef(null);
-
+function DayStops({ tour }) {
+  const stops = tour.stops;
+  const [active, setActive] = useState(0);
+  const track = useRef(null);
+  const cloudTrack = useRef(null);
+  const cloudMotion = useRef(null);
+  const previousStop = useRef(active);
+  const stop = stops[active] || stops[0];
+  const match = String(stop?.time || '').match(/(\d{1,2})(?::|h)?(\d{2})?\s*(am|pm)?/i);
+  const hour = match ? (match[3] ? Number(match[1]) % 12 + (match[3].toLowerCase() === 'pm' ? 12 : 0) : Number(match[1])) + Number(match[2] || 0)/60 : null;
+  const progress = hour === null ? 0.5 : Math.max(0, Math.min(1, (hour - 7.5)/12.5));
+  const night = hour !== null && (hour >= 19 || hour < 6);
+  const palette = hour === null ? ['#38bdf8','#bae6fd'] : hour < 6 || hour >= 19 ? ['#172554','#526da8'] : hour < 9 ? ['#659ce0','#f9b6cc'] : hour >= 17 ? ['#786bb5','#ffad69'] : ['#38a9ed','#b9e6ff'];
   useEffect(() => {
-    displayPartsRef.current = displayParts;
-  }, [displayParts]);
-
+    const el = cloudTrack.current;
+    if (!el || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const motion = gsap.to(el, { xPercent: -50, duration: 65, repeat: -1, ease: 'none' });
+    cloudMotion.current = motion;
+    return () => { gsap.killTweensOf(motion); motion.kill(); cloudMotion.current = null; };
+  }, []);
+  useEffect(() => {
+    if (previousStop.current === active) return;
+    previousStop.current = active;
+    const motion = cloudMotion.current;
+    if (!motion) return;
+    gsap.killTweensOf(motion);
+    const boost = gsap.timeline();
+    boost.to(motion, { timeScale: 8, duration: .22, ease: 'power2.out' })
+      .to(motion, { timeScale: 1, duration: 1.6, ease: 'power3.out' });
+    return () => boost.kill();
+  }, [active]);
+  useEffect(() => { setActive(0); }, [tour.slug]);
   useLayoutEffect(() => {
-    const currentParts = displayPartsRef.current;
-
-    if (currentParts.label === nextParts.label) return undefined;
-
-    const hourChanged =
-      currentParts.hour !== nextParts.hour ||
-      currentParts.period !== nextParts.period;
-
-    const minuteChanged = currentParts.minute !== nextParts.minute;
-
-    const targets = [
-      ...(hourChanged ? [hourRef.current, periodRef.current] : []),
-      ...(hourChanged || minuteChanged ? [minuteRef.current] : []),
-    ].filter(Boolean);
-
-    if (!targets.length) {
-      displayPartsRef.current = nextParts;
-      setDisplayParts(nextParts);
-      return undefined;
-    }
-
-    const tl = gsap.timeline({
-      defaults: {
-        overwrite: "auto",
-      },
-      onComplete: () => {
-        displayPartsRef.current = nextParts;
-      },
-    });
-
-    tl.to(targets, {
-      y: -16,
-      autoAlpha: 0,
-      duration: 0.16,
-      ease: "power2.in",
-      stagger: 0.025,
-      onComplete: () => {
-        setDisplayParts(nextParts);
-      },
-    });
-
-    tl.fromTo(
-      targets,
-      {
-        y: 18,
-        autoAlpha: 0,
-      },
-      {
-        y: 0,
-        autoAlpha: 1,
-        duration: 0.24,
-        ease: "power2.out",
-        stagger: 0.025,
-      },
-    );
-
-    return () => tl.kill();
-  }, [nextParts.hour, nextParts.minute, nextParts.period, nextParts.label]);
-
-  return (
-    <div className="rounded-[1.15rem] border border-blue-100 bg-white/95 px-4 py-2.5 shadow-[0_16px_34px_rgba(37,99,235,0.10)]">
-      <p className="font-bitter text-[10px] font-bold uppercase tracking-[0.18em] text-blue-500">
-        Time
-      </p>
-
-      <div className="mt-1 flex items-end gap-1 overflow-hidden font-frank font-bold leading-none text-neutral-950">
-        <span ref={hourRef} className="inline-block text-3xl">
-          {displayParts.hour}
-        </span>
-
-        {displayParts.minute && (
-          <>
-            <span className="pb-0.5 text-2xl">:</span>
-            <span ref={minuteRef} className="inline-block text-3xl">
-              {displayParts.minute}
-            </span>
-          </>
-        )}
-
-        {displayParts.period && (
-          <span
-            ref={periodRef}
-            className="inline-block pb-1.5 pl-1 font-bitter text-xs font-black tracking-[0.16em] text-blue-600"
-          >
-            {displayParts.period}
-          </span>
-        )}
+    const el = track.current;
+    const item = el?.children[active];
+    if (item) el.scrollTo({left: item.offsetLeft - (el.clientWidth-item.offsetWidth)/2, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'});
+  }, [active, tour]);
+  const arrow = (direction, extra) => <button type="button" aria-label={direction < 0 ? 'Previous stop' : 'Next stop'} disabled={direction < 0 ? active === 0 : active >= stops.length-1} onClick={()=>setActive(i=>Math.max(0,Math.min(stops.length-1,i+direction)))} className={`h-10 w-10 shrink-0 place-items-center border border-neutral-300 bg-transparent text-neutral-800 transition-colors hover:border-blue-500 hover:text-blue-700 disabled:opacity-30 ${extra}`}><svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8"><path d={direction<0?'m15 6-6 6 6 6':'m9 6 6 6-6 6'} strokeLinecap="round" strokeLinejoin="round"/></svg></button>;
+  return <div className="font-bitter">
+    <header className="mb-3 flex items-center justify-between gap-3"><h2 className="font-frank text-2xl font-bold text-neutral-950">How your day unfolds</h2><span className="text-xs text-neutral-500">{stops.length} stops</span></header>
+    <div className="relative mb-4 h-32 overflow-hidden rounded-lg bg-sky-400 text-white sm:h-36" aria-hidden="true">
+      <div className="day-sky-layer absolute inset-0" style={{backgroundColor: palette[0]}} />
+      <div className="day-sky-layer absolute inset-0" style={{backgroundColor: palette[1], maskImage: 'linear-gradient(to bottom, transparent, black)'}} />
+      <div className="absolute inset-0 bg-gradient-to-t from-white/15 to-transparent" />
+      <svg viewBox="0 0 600 110" preserveAspectRatio="none" className="absolute inset-0 h-full w-full" aria-hidden="true">
+        {Array.from({length:22},(_,i)=> <g key={i} transform={`translate(${18+(i*137)%564} ${8+(i*29)%65})`}><path className="day-star" d="M0 -3 Q0 0 3 0 Q0 0 0 3 Q0 0 -3 0 Q0 0 0 -3Z" fill="white" style={{transform:night?'scale(1)':'scale(0)',transitionDelay:`${(i%7)*45}ms`,animationDelay:`${i*0.19}s`}} /></g>)}
+        <path d="M0 89 Q150 73 300 89 T600 89 V110 H0Z" fill="white" fillOpacity=".10" />
+      </svg>
+      <div className="absolute inset-x-9 top-2 h-20">
+        <div className="day-sky-orb absolute top-0 h-14 w-14" style={{left:`${progress*100}%`,transform:`translate(-50%, ${28-28*4*progress*(1-progress)}px)`}}>
+          <svg viewBox="0 0 64 64" width="56" height="56" className="block overflow-visible">
+            <g className="day-sky-shape" style={{transform:night?'scale(0) rotate(120deg)':'scale(1) rotate(0deg)'}}>
+              <circle cx="32" cy="32" r="23" fill="#fef3c7" fillOpacity=".22" />
+              <g className="day-sun-rays">{Array.from({length:12},(_,i)=><path key={i} d="M32 3v7" transform={`rotate(${i*30} 32 32)`} stroke="#fef3c7" strokeWidth="3" strokeLinecap="round"/>)}</g>
+              <circle cx="32" cy="32" r="16" fill="#fde68a"/><circle cx="28" cy="28" r="10" fill="#fef3c7" fillOpacity=".55"/>
+            </g>
+            <g className="day-sky-shape" style={{transform:night?'scale(1) rotate(0deg)':'scale(0) rotate(-100deg)'}}>
+              <path d="M38 7A26 26 0 1 0 57 43 24 24 0 0 1 38 7Z" fill="#f8fafc"/>
+              <circle cx="22" cy="35" r="4" fill="#cbd5e1"/><circle cx="29" cy="48" r="3" fill="#cbd5e1"/><circle cx="16" cy="24" r="2" fill="#cbd5e1"/>
+            </g>
+          </svg>
+        </div>
       </div>
-    </div>
-  );
-}
-
-function ItineraryTextFrame({ stop, index, activeTime }) {
-  const hasMapLink = Boolean(stop.exactLocation?.googleMapsUrl);
-
-  return (
-    <div className="flex h-full flex-col p-5 lg:p-6">
-      <div>
-        <div className="mb-4 flex items-center gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-green-200 font-bitter text-sm font-bold text-green-950 shadow-[0_10px_22px_rgba(0,0,0,0.08)]">
-            {index + 1}
-          </div>
-
-          <div>
-            <span className="font-bitter text-[11px] uppercase tracking-[0.24em] text-blue-600">
-              {stop.duration || "Tour stop"}
-            </span>
-
-            <h3 className="mt-1 font-frank text-3xl font-bold leading-none md:text-[2.15rem]">
-              {stop.name}
-            </h3>
-          </div>
+      <div className="pointer-events-none absolute inset-x-0 top-4 h-24 overflow-hidden" style={{opacity: night ? .22 : .72, transition: 'opacity 1s ease'}}>
+        <div ref={cloudTrack} className="flex h-full w-[200%]">
+          {[0, 1].map(copy => <svg key={copy} viewBox="0 0 600 100" preserveAspectRatio="none" className="h-full w-1/2 shrink-0" aria-hidden="true">
+            {[[35,26,.65],[220,58,.85],[420,12,.55],[505,65,.45]].map(([x,y,scale],i) => <g key={i} transform={`translate(${x} ${y}) scale(${scale})`} fill="white">
+              <path d="M0 24C-8 12 6 3 18 8C21-10 49-12 58 5C74-3 90 8 88 19C107 16 114 34 96 36H8C-2 36-6 29 0 24Z" />
+            </g>)}
+          </svg>)}
         </div>
-
-        <p className="font-bitter text-sm leading-relaxed text-neutral-600">
-          {stop.description || stop.note}
-        </p>
-
-        <div className="mt-4">
-          <AnimatedStopTime time={activeTime || stop.time} />
-        </div>
-
-        {stop.exactLocation &&
-          (hasMapLink ? (
-            <a
-              href={stop.exactLocation.googleMapsUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="mt-4 flex items-start gap-3 rounded-[1.1rem] border border-blue-100 bg-blue-50/70 p-4 transition-colors hover:bg-green-200"
-            >
-              <img
-                src="/icons/mapPin.png"
-                alt=""
-                className="mt-0.5 h-5 w-5 object-contain"
-              />
-
-              <div>
-                <p className="font-bitter text-sm font-semibold text-neutral-900">
-                  {stop.exactLocation.label}
-                </p>
-
-                <p className="mt-1 font-bitter text-xs text-neutral-500">
-                  {stop.exactLocation.address}
-                </p>
-              </div>
-            </a>
-          ) : (
-            <div className="mt-4 flex items-start gap-3 rounded-[1.1rem] border border-blue-100 bg-blue-50/70 p-4">
-              <img
-                src="/icons/mapPin.png"
-                alt=""
-                className="mt-0.5 h-5 w-5 object-contain opacity-70"
-              />
-
-              <div>
-                <p className="font-bitter text-sm font-semibold text-neutral-900">
-                  {stop.exactLocation.label}
-                </p>
-
-                <p className="mt-1 font-bitter text-xs text-neutral-500">
-                  {stop.exactLocation.address}
-                </p>
-              </div>
-            </div>
-          ))}
-
-        {stop.touristComments?.length > 0 && (
-          <div className="mt-4">
-            <p className="font-bitter text-[10px] font-bold uppercase tracking-[0.18em] text-blue-600">
-              Comments
-            </p>
-
-            <div className="mt-1.5 space-y-1.5">
-              {stop.touristComments.slice(0, 2).map((comment, commentIndex) => (
-                <div
-                  key={`${comment.name}-${commentIndex}`}
-                  className="rounded-[1rem] border border-blue-100 bg-blue-50/70 p-3"
-                >
-                  <p className="font-bitter text-sm leading-relaxed text-neutral-600">
-                    “{comment.text}”
-                  </p>
-
-                  <p className="mt-1.5 font-bitter text-xs font-semibold text-neutral-900">
-                    {comment.name} · {comment.country}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
       </div>
+      <div className="absolute inset-x-3 bottom-2 flex items-center justify-between text-[10px] font-medium sm:text-xs"><span>7:30 AM</span><span className="font-semibold tabular-nums">{formatTimeWithPeriod(stop?.time) || 'Time on request'}</span><span>8 PM</span></div>
     </div>
-  );
-}
-
-function ItineraryImageFrame({ tour, stop, index }) {
-  const stopImages = stop.images || [];
-  const isPickupStop =
-    stop.id?.toLowerCase().includes("pickup") ||
-    stop.name?.toLowerCase().includes("pickup") ||
-    stop.name?.toLowerCase().includes("meeting point");
-
-  const mainImage = `images/tours/${tour.imageFolder}/stops/${index + 1}.webp`;
-
-  return (
-    <div className="flex h-full flex-col">
-      <div className="mb-3 flex items-center justify-between gap-3">
-        <span className="inline-flex rounded-full border border-blue-100 bg-white px-3 py-1 font-bitter text-[11px] font-semibold uppercase tracking-[0.16em] text-blue-500 shadow-[0_10px_24px_rgba(37,99,235,0.06)]">
-          stop {index + 1}
-        </span>
-
-        <span className="inline-flex rounded-full border border-blue-100 bg-white px-3 py-1 font-bitter text-[11px] font-semibold uppercase tracking-[0.16em] text-blue-500 shadow-[0_10px_24px_rgba(37,99,235,0.06)]">
-          {isPickupStop ? "pickup preview" : ""}
-        </span>
+    <div className="mb-2 flex items-center justify-center gap-3 sm:hidden">{arrow(-1,'grid')}<span className="text-xs tabular-nums">{active+1} / {stops.length}</span>{arrow(1,'grid')}</div>
+    <div className="flex items-center gap-3">
+      {arrow(-1,'hidden sm:grid')}
+      <div ref={track} className="day-stop-track relative flex min-w-0 flex-1 overflow-x-auto snap-x snap-mandatory" aria-label="Tour stops">
+        {stops.map((item,index)=><button key={`${item.id || item.name}-${index}`} type="button" aria-pressed={active===index} onClick={()=>setActive(index)} className={`group relative w-1/2 shrink-0 snap-center px-2 py-3 text-center sm:w-1/4 transition-colors duration-300 ${active===index?'bg-blue-50 text-blue-700':'text-neutral-700 hover:bg-neutral-100'}`}><span className={`mx-auto grid h-8 w-8 place-items-center text-xs font-semibold tabular-nums transition-transform duration-300 motion-safe:group-hover:-translate-y-0.5 ${active===index?'bg-blue-600 text-white':'bg-neutral-100 text-neutral-600'}`}>{String(index+1).padStart(2,'0')}</span><span className="mt-2 block text-xs font-semibold leading-snug">{item.name}</span>{item.time&&<span className="mt-1 block text-[11px] text-neutral-500">{formatTimeWithPeriod(item.time)}</span>}</button>)}
       </div>
-
-      {mainImage ? (
-        <div
-          className={`w-full overflow-hidden rounded-[1.35rem] border border-blue-100 bg-neutral-100 shadow-[0_18px_45px_rgba(0,0,0,0.10)] ${
-            isPickupStop ? "h-[338px]" : "h-[224px]"
-          }`}
-        >
-          <img
-            src={resolveImage(mainImage)}
-            alt={`${stop.name} main`}
-            loading="lazy"
-            decoding="async"
-            onLoad={() => ScrollTrigger.refresh()}
-            className="h-full w-full object-cover"
-          />
-        </div>
-      ) : (
-        <div
-          className={`flex items-center justify-center rounded-[1.35rem] border border-blue-100 bg-neutral-100 font-bitter text-sm text-neutral-400 shadow-[0_18px_45px_rgba(0,0,0,0.10)] ${
-            isPickupStop ? "h-[338px]" : "h-[224px]"
-          }`}
-        >
-          Stop image coming soon
-        </div>
-      )}
-
-      {!isPickupStop && stopImages.length > 1 && (
-        <div className="mt-3 grid grid-cols-3 gap-3">
-          {stopImages.slice(1, 4).map((image, imageIndex) => (
-            <div
-              key={`${stop.name}-${image}-${imageIndex}`}
-              className="aspect-[4/3] w-full overflow-hidden rounded-[1rem] border border-blue-100 bg-neutral-100 shadow-[0_12px_28px_rgba(0,0,0,0.08)]"
-            >
-              <img
-                src={resolveImage(image)}
-                alt={`${stop.name} ${imageIndex + 2}`}
-                loading="lazy"
-                decoding="async"
-                onLoad={() => ScrollTrigger.refresh()}
-                className="h-full w-full object-cover"
-              />
-            </div>
-          ))}
-        </div>
-      )}
+      {arrow(1,'hidden sm:grid')}
     </div>
-  );
-}
-
-function MobileItineraryCarousel({ tour, stops }) {
-  if (!stops.length) return null;
-
-  return (
-    <div className="-mx-4 overflow-visible sm:-mx-5">
-      <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-4 sm:px-5 [scrollbar-width:thin]">
-        {stops.map((stop, index) => {
-          const mainImage = `images/tours/${tour.imageFolder}/stops/${index + 1}.webp`;
-          const hasMapLink = Boolean(stop.exactLocation?.googleMapsUrl);
-
-          return (
-            <article
-              key={stop.id || stop.name || index}
-              className="min-h-[32rem] w-[84vw] max-w-[23rem] shrink-0 snap-center rounded-[1.35rem] border border-blue-100 bg-white p-3 shadow-[0_16px_38px_rgba(37,99,235,0.08)]"
-            >
-              {mainImage ? (
-                <img
-                  src={resolveImage(mainImage)}
-                  alt={`${stop.name} preview`}
-                  loading="lazy"
-                  decoding="async"
-                  className="h-44 w-full rounded-[1rem] border border-blue-100 bg-blue-50 object-cover"
-                />
-              ) : (
-                <div className="flex h-44 w-full items-center justify-center rounded-[1rem] border border-blue-100 bg-blue-50 font-bitter text-xs text-neutral-400">
-                  Stop image coming soon
-                </div>
-              )}
-
-              <div className="mt-4 flex items-start gap-3">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-green-200 font-bitter text-xs font-bold text-green-950">
-                  {index + 1}
-                </div>
-
-                <div className="min-w-0 flex-1">
-                  <span className="block truncate font-bitter text-[10px] uppercase tracking-[0.18em] text-blue-600">
-                    {stop.duration || "Tour stop"}
-                  </span>
-
-                  <h3 className="mt-1 font-frank text-2xl font-bold leading-none text-neutral-950">
-                    {stop.name}
-                  </h3>
-                </div>
-              </div>
-
-              {stop.time && (
-                <div className="mt-4 rounded-[1rem] border border-blue-100 bg-blue-50/75 px-4 py-3">
-                  <p className="font-bitter text-[10px] font-bold uppercase tracking-[0.18em] text-blue-500">
-                    Time
-                  </p>
-                  <p className="mt-1 font-frank text-3xl font-bold leading-none text-neutral-950">
-                    {formatTimeWithPeriod(stop.time)}
-                  </p>
-                </div>
-              )}
-
-              {(stop.description || stop.note) && (
-                <p className="mt-4 line-clamp-5 font-bitter text-xs leading-relaxed text-neutral-600">
-                  {stop.description || stop.note}
-                </p>
-              )}
-
-              {hasMapLink && (
-                <a
-                  href={stop.exactLocation.googleMapsUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="mt-4 flex w-fit items-center gap-2 rounded-full border border-blue-100 bg-blue-50 px-4 py-2 font-bitter text-xs font-bold text-blue-700"
-                >
-                  <img
-                    src="/icons/mapPin.png"
-                    alt=""
-                    className="h-4 w-4 object-contain"
-                  />
-                  Open location
-                </a>
-              )}
-            </article>
-          );
-        })}
-      </div>
-
-      <p className="p-4 text-center font-bitter text-[11px] font-semibold uppercase tracking-[0.18em] text-blue-500 sm:px-5">
-        swipe through all {stops.length} stops
-      </p>
-    </div>
-  );
+    <div className="mt-2 hidden text-center text-xs tabular-nums text-neutral-500 sm:block">{active+1} / {stops.length}</div>
+    {stop && <div key={`${tour.slug}-${active}`} className="day-stop-detail mt-4 border-t border-neutral-200 px-2 pt-4 sm:px-14" aria-live="polite">
+        <h3 className="text-sm font-semibold text-neutral-950">{stop.name} {stop.duration && <span className="ml-2 font-normal text-neutral-500">{stop.duration}</span>}</h3>
+              {(stop.description || stop.note) && <p className="mt-1 max-w-3xl text-sm leading-relaxed text-neutral-600">{stop.description || stop.note}</p>}
+              {stop.exactLocation && <div className="mt-3 text-xs leading-relaxed text-neutral-500">
+                {stop.exactLocation.googleMapsUrl ? <a href={stop.exactLocation.googleMapsUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-semibold text-blue-700 underline-offset-4 hover:underline">{stop.exactLocation.label || 'View location'} <span aria-hidden="true">↗</span></a> : <span className="font-semibold">{stop.exactLocation.label}</span>}
+                {stop.exactLocation.address && <p>{stop.exactLocation.address}</p>}
+              </div>}
+              {stop.touristComments?.length > 0 && <div className="mt-3 space-y-2 border-l-2 border-neutral-200 pl-3 text-xs text-neutral-600">
+                {stop.touristComments.slice(0, 2).map((comment, i) => <blockquote key={i}><p>“{comment.text}”</p><cite className="mt-1 block not-italic text-neutral-500">{[comment.name, comment.country].filter(Boolean).join(' · ')}</cite></blockquote>)}
+              </div>}
+    </div>}
+    <style>{`
+      .day-stop-track{scrollbar-width:none}.day-stop-track::-webkit-scrollbar{display:none}
+      .day-sky-orb{transition:left .8s cubic-bezier(.22,.8,.25,1),transform .8s cubic-bezier(.22,.8,.25,1)}
+      .day-sky-shape{transform-origin:32px 32px;transition:transform .65s cubic-bezier(.22,.8,.25,1)}
+      .day-sky-layer{transition:background-color 1.25s cubic-bezier(.22,.8,.25,1)}
+      .day-star{transition:transform .65s cubic-bezier(.22,.8,.25,1)}
+      .day-sun-rays{transform-origin:32px 32px;animation:daySunSpin 32s linear infinite}
+      @keyframes daySunSpin{to{transform:rotate(360deg)}}
+      @keyframes dayDetailSlide{from{transform:translateY(5px)}to{transform:translateY(0)}}
+      @media(prefers-reduced-motion:no-preference){.day-stop-detail{animation:dayDetailSlide .3s ease-out both}}
+      @media(prefers-reduced-motion:reduce){.day-sky-orb,.day-sky-shape,.day-sky-layer,.day-star{transition:none}.day-sun-rays{animation:none}}
+    `}</style>
+  </div>;
 }
