@@ -170,10 +170,10 @@ const focusRingLight =
   "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white";
 
 // Quiet small links (policies)
-const policyLinkClass = `inline-block rounded-sm py-1.5 font-bitter text-[14px] leading-5 text-blue-100 decoration-blue-400 underline-offset-4 transition-colors duration-200 hover:text-white hover:underline motion-reduce:transition-none ${focusRingLight}`;
+const policyLinkClass = `inline-block rounded-sm py-2 font-bitter text-[14px] lg:py-1.5 leading-5 text-blue-100 decoration-blue-400 underline-offset-4 transition-colors duration-200 hover:text-white hover:underline motion-reduce:transition-none ${focusRingLight}`;
 
 // Bottom bar legal links
-const legalLinkClass = `inline-flex items-center rounded-full px-3 py-1.5 font-bitter text-[13px] font-semibold leading-5 text-neutral-900 transition-colors duration-200 hover:bg-blue-50 hover:text-blue-700 motion-reduce:transition-none ${focusRing}`;
+const legalLinkClass = `inline-flex items-center justify-center rounded-full px-2 py-2 font-bitter text-xs lg:px-3 lg:py-1.5 lg:text-[13px] font-semibold leading-5 text-neutral-900 transition-colors duration-200 hover:bg-blue-50 hover:text-blue-700 motion-reduce:transition-none ${focusRing}`;
 
 
 // ============================================================
@@ -529,6 +529,15 @@ function SiteFooter({
           .sf-fade { animation: sf-fade .2s ease-out both; }
           .sf-pop { animation: sf-pop .25s cubic-bezier(.2,.7,.2,1) both; }
         }
+        @media (min-width: 1024px) and (max-height: 800px) {
+          #site-footer .sf-main { padding-block: clamp(12px, 2.4dvh, 24px); }
+          #site-footer #footer-brand-heading { font-size: clamp(2.25rem, min(5.5vw, 8.5dvh), 5rem); }
+          #site-footer .sf-browse { margin-top: 12px; }
+          #site-footer .sf-practical { padding-block: 12px; }
+          #site-footer .sf-affiliations { padding-block: 12px; }
+          #site-footer .sf-affiliations img { height: 44px; }
+          #site-footer .sf-bottom { padding-top: 8px; padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+        }
         .sf-wordmark {
           background: linear-gradient(180deg, #ffffff 0%, #93c5fd 45%, rgba(147,197,253,0) 100%);
           -webkit-background-clip: text; background-clip: text;
@@ -552,7 +561,7 @@ function SiteFooter({
       <footer
         id="site-footer"
         aria-labelledby="site-footer-heading"
-        className={`relative isolate flex min-h-[100dvh] w-full max-w-full shrink-0 flex-col overflow-hidden bg-blue-700 pt-[calc(var(--navbar-height,5.5rem)+0.75rem)] text-white  ${className}`}
+        className={`relative isolate flex lg:min-h-[100dvh] w-full max-w-full shrink-0 flex-col overflow-hidden bg-blue-700 pt-8 lg:pt-[calc(var(--navbar-height,5.5rem)+0.75rem)] text-white  ${className}`}
       >
         <h2 id="site-footer-heading" className="sr-only">
           {BRAND_NAME} site footer
@@ -560,18 +569,18 @@ function SiteFooter({
 
         <div className="flex min-h-0 w-full flex-1 flex-col justify-between gap-0 px-5 sm:px-8 lg:px-14 xl:px-20">
           {/* ── MAIN: headline + browse | tour select + contact ── */}
-          <div className="grid flex-1 content-center gap-6 py-10 lg:grid-cols-[1.15fr_1fr] lg:py-10 lg:items-center lg:gap-16">
+          <div className="sf-main grid flex-1 content-center gap-5 lg:gap-16 pb-7 pt-3 lg:grid-cols-[1.15fr_1fr] lg:py-10 lg:items-center">
             <div className="min-w-0">
               <p
                 id="footer-brand-heading"
-                className="font-frank text-[clamp(2.5rem,9vw,4rem)] font-bold leading-[0.95] tracking-tight text-white lg:text-[clamp(2.75rem,min(6.5vw,11vh),7rem)]"
+                className="font-frank text-[clamp(2rem,8vw,4rem)] font-bold leading-[0.95] tracking-tight text-white lg:text-[clamp(2.75rem,min(6.5vw,11vh),7rem)]"
               >
                 Explore beyond the ordinary.
               </p>
 
               <Link
                 to="/tours"
-                className={`group mt-6 hidden min-h-12 lg:inline-flex items-center justify-center gap-2 rounded-full border border-blue-200 px-7 py-3 font-bitter text-sm font-bold text-white transition duration-200 hover:bg-blue-600 active:scale-[0.98] motion-reduce:transition-none lg:mt-[3vh] ${focusRingLight}`}
+                className={`sf-browse group mt-6 hidden min-h-12 lg:inline-flex items-center justify-center gap-2 rounded-full border border-blue-200 px-7 py-3 font-bitter text-sm font-bold text-white transition duration-200 hover:bg-blue-600 active:scale-[0.98] motion-reduce:transition-none lg:mt-[3vh] ${focusRingLight}`}
               >
                 Browse all tours
                 <Icon
@@ -595,7 +604,7 @@ function SiteFooter({
           </div>
 
           {/* Practical information, grouped separately from the tour CTA. */}
-          <div className="grid gap-7 border-t border-white/20 py-6 lg:grid-cols-[1.15fr_1fr] lg:gap-16">
+          <div className="sf-practical grid gap-6 lg:gap-7 border-t border-white/20 py-6 lg:grid-cols-[1.15fr_1fr] lg:gap-16">
             <div>
               <nav aria-labelledby="footer-policies" className="">
                 <h3
@@ -604,7 +613,7 @@ function SiteFooter({
                 >
                   Before you book
                 </h3>
-                <ul className="flex max-w-xl flex-wrap gap-x-5">
+                <ul className="grid max-w-xl grid-cols-2 gap-x-3 gap-y-1 lg:flex lg:flex-wrap lg:gap-x-5 lg:gap-y-0">
                   {policyLinks.map((item, i) => (
                     <li key={item.label}>
                       {renderLink(
@@ -618,19 +627,19 @@ function SiteFooter({
                 </ul>
               </nav>
             </div>
-            <div className="min-w-0">
+            <div className="min-w-0 border-t border-white/20 pt-5 lg:border-0 lg:pt-0">
               <h3 className="mb-3 font-bitter text-xs font-bold uppercase tracking-widest text-blue-100">Get in touch</h3>
-              <div className="flex flex-wrap gap-x-5 gap-y-2 font-bitter text-sm text-white">
+              <div className="flex flex-col gap-x-5 gap-y-2 font-bitter text-sm text-white lg:flex-row lg:flex-wrap">
                 <a href={`mailto:${CONTACT_EMAIL}`} className={`inline-flex items-center gap-2 hover:underline ${focusRingLight}`}><Icon name="mail" />{CONTACT_EMAIL}</a>
                 <a href={`tel:${CONTACT_TEL}`} className={`inline-flex items-center gap-2 hover:underline ${focusRingLight}`}><Icon name="phone" />{CONTACT_TEL}</a>
               </div>
               {/* WhatsApp underneath, Instagram QR beside it */}
-              <div className="mt-4 flex flex-wrap items-stretch gap-2">
+              <div className="mt-4 grid grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] items-stretch gap-2 sm:flex sm:flex-wrap">
                 <a
                   href={WHATSAPP_URL}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-green-600 px-4 sm:px-5 font-bitter text-sm font-bold text-white transition-colors duration-200 hover:bg-green-700 motion-reduce:transition-none ${focusRingLight}`}
+                  className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-green-600 px-2 sm:px-5 font-bitter text-xs sm:text-sm font-bold text-white transition-colors duration-200 hover:bg-green-700 motion-reduce:transition-none ${focusRingLight}`}
                 >
                   <WhatsAppIcon className="h-5 w-5" />
                   Chat on WhatsApp
@@ -642,7 +651,7 @@ function SiteFooter({
                   href={INSTAGRAM_URL}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className={`flex min-h-11 items-center justify-center gap-2 rounded-lg border border-white/25 bg-white/10 px-4 font-bitter text-sm font-bold text-white transition-colors duration-200 hover:bg-blue-500 sm:hidden ${focusRingLight}`}
+                  className={`flex min-h-11 items-center justify-center gap-2 rounded-lg border border-white/25 bg-white/10 px-2 font-bitter text-xs font-bold text-white transition-colors duration-200 hover:bg-blue-500 sm:hidden ${focusRingLight}`}
                 >
                   <Icon name="instagram" className="h-5 w-5" />
                   Instagram
@@ -674,12 +683,12 @@ function SiteFooter({
           <div className="relative isolate -mx-5 shrink-0 overflow-hidden bg-sky-100 px-5 sm:-mx-8 sm:px-8 lg:-mx-14 lg:px-14 xl:-mx-20 xl:px-20">
             <SkyBackground />
             <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-gradient-to-r from-white/95 via-white/75 to-white/80" />
-            <div className="relative z-10 mx-auto max-w-3xl py-7 text-center text-neutral-900">
+            <div className="sf-affiliations relative z-10 mx-auto max-w-3xl py-5 lg:py-7 text-center text-neutral-900">
               <div>
               <h3 className="mb-3 font-bitter text-xs font-bold uppercase tracking-widest text-neutral-700">Our affiliations</h3>
               <ul
                 aria-label="Affiliations"
-                className="grid grid-cols-3 items-start gap-3 sm:gap-8"
+                className="grid grid-cols-3 items-start gap-2 sm:gap-8"
               >
                 {affiliations.map((affiliation) => {
                   const { label, logo, href, certificate } = affiliation;
@@ -689,7 +698,7 @@ function SiteFooter({
                       alt={label}
                       loading="lazy"
                       decoding="async"
-                      className="h-12 w-full max-w-[150px] object-contain sm:h-16"
+                      className="h-11 w-full max-w-[150px] object-contain sm:h-16"
                     />
                   );
 
@@ -739,13 +748,13 @@ function SiteFooter({
         </div>
 
         {/* ── BOTTOM BAR: white, black text, back to top ──── */}
-        <div className="shrink-0 border-t border-neutral-200 bg-white px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4 text-black sm:px-8 lg:px-14 xl:px-20">
+        <div className="sf-bottom shrink-0 border-t border-neutral-200 bg-white px-5 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] lg:pb-[max(1rem,env(safe-area-inset-bottom))] pt-4 text-black sm:px-8 lg:px-14 xl:px-20">
           <div className="grid grid-cols-1 items-center gap-3 text-center lg:grid-cols-[1fr_auto_auto] lg:gap-6 lg:text-left">
             <div className="min-w-0 font-bitter">
               <p className="text-[13px] font-bold leading-tight text-black sm:text-sm">
                 © {new Date().getFullYear()} {BRAND_NAME}
               </p>
-              <p className="mt-0.5 flex flex-wrap items-center gap-x-1 text-xs text-black sm:text-[13px]">
+              <p className="mt-1 flex flex-wrap items-center justify-center gap-x-1 lg:mt-0.5 lg:justify-start text-xs text-black sm:text-[13px]">
                 Designed and built by
                 <span className="font-bold text-blue-700">
                   F. Viljoen &amp; Conversites
@@ -766,7 +775,7 @@ function SiteFooter({
             </button>
 
             <nav aria-label="Legal" className="lg:order-2">
-              <ul className="flex flex-wrap items-center justify-center gap-1">
+              <ul className="grid grid-cols-2 items-center justify-center gap-1 lg:flex lg:flex-wrap">
                 {legalLinks.map((item, i) => (
                   <li key={item.label} className="">
                     {renderLink(item, legalLinkClass)}

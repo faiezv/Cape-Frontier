@@ -829,19 +829,19 @@ export const tours = [
     daysRequired: 0.5,
     combinable: true,
 
-    priceBase: 3000,
+    priceBase: 2300,
     minPeople: 1,
     minAge: 12,
 
     pricing: [
       {
         category: "Adult",
-        pricePerPerson: 3000,
+        pricePerPerson: 2300,
         note: "All-inclusive per person",
       },
       {
         category: "Teens 12+",
-        pricePerPerson: 2600,
+        pricePerPerson: 2300,
         note: "All-inclusive per child",
       },
 
@@ -864,13 +864,13 @@ export const tours = [
       tiers: [
         {
           minPeople: 2,
-          perPerson: 2800,
+          perPerson: 2100,
           label: "2+ Guests",
           note: "All-inclusive",
         },
         {
           minPeople: 3,
-          perPerson: 2300,
+          perPerson: 2000,
           label: "3+ Guests",
           note: "All-inclusive",
         },
