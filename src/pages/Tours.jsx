@@ -72,6 +72,7 @@ const labelForType = (type) => {
 
 // The category buttons follow TOUR_TYPES (adrenaline, hiking, packages, historical)
 const CATEGORY_TYPES = Object.values(TOUR_TYPES || {});
+const LUXURY_TYPE = "luxury-vehicles";
 
 const DURATION_OPTIONS = [
   { id: "half-day", label: "Half day" },
@@ -553,7 +554,7 @@ function Tours() {
 
   const [filters, setFilters] = useState(() => ({
     ...DEFAULT_FILTERS,
-    type: CATEGORY_TYPES.includes(typeParam) ? typeParam : "all",
+    type: (CATEGORY_TYPES.includes(typeParam) || typeParam === LUXURY_TYPE) ? typeParam : "all",
   }));
 
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -716,13 +717,7 @@ function Tours() {
 
   const activeFilterCount = panelFilterCount + (filters.query ? 1 : 0);
 
-  // Keep the feature between complete desktop rows where possible.
-  // Separate grids ensure the feature always occupies the full content width.
-  const showSupercars = activeFilterCount === 0 && filters.sort === "featured";
-  const supercarInsertIndex = showSupercars
-    ? Math.min(filteredTours.length, Math.max(4, Math.round(filteredTours.length / 8) * 4))
-    : filteredTours.length;
-
+  const showSupercars = filters.type === LUXURY_TYPE;
 
   // ── Pinned filter sidebar (desktop only) ────────────────────────────────
   useLayoutEffect(() => {
@@ -791,7 +786,7 @@ function Tours() {
       cancelAnimationFrame(raf);
       clearTimeout(timeout);
     };
-  }, [filteredTours.length, showSupercars, supercarInsertIndex, builderOpen]);
+  }, [filteredTours.length, showSupercars, builderOpen]);
 
   // Refresh once all images loaded.
   useEffect(() => {
@@ -971,10 +966,10 @@ function Tours() {
                     />
                   </div>
 
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
                     <CategoryDropdown
                       options={categoryOptions}
-                      active={filters.type}
+                      active={showSupercars ? "all" : filters.type}
                       onSelect={(type) => setFilter({ type })}
                     />
 
@@ -987,6 +982,18 @@ function Tours() {
                       ariaLabel="Sort tours"
                       menuLabel="Sort order"
                     />
+
+                    <button
+                      type="button"
+                      aria-pressed={showSupercars}
+                      onClick={() => {
+                        setBuilderOpen(false);
+                        setFilter(showSupercars ? { type: "all" } : { ...DEFAULT_FILTERS, type: LUXURY_TYPE });
+                      }}
+                      className={`inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-full border px-3 py-3 text-xs font-semibold transition active:scale-95 sm:px-4 sm:text-sm ${showSupercars ? "border-blue-600 bg-blue-600 text-white" : "border-neutral-300 bg-white text-neutral-800 hover:border-blue-500 hover:text-blue-600"}`}
+                    >
+                      Luxury cars
+                    </button>
 
                     <button
                       type="button"
@@ -1018,7 +1025,7 @@ function Tours() {
                 <BuildATour open={builderOpen} setOpen={setBuilderOpen} stickyTop={pinTopOffset} />
 
                 {/* Count + clear */}
-                <div className="mb-5 mt-4 flex items-center justify-between">
+                {!showSupercars && <div className="mb-5 mt-4 flex items-center justify-between">
                   <div>
                     <p
                       className="text-sm font-medium text-neutral-800"
@@ -1038,25 +1045,17 @@ function Tours() {
                       Clear all ({activeFilterCount})
                     </button>
                   )}
-                </div>
+                </div>}
 
                 {/* Grid */}
-                {filteredTours.length > 0 ? (
-                  <div className="space-y-6">
-                    <TourGrid>
-                      {filteredTours.slice(0, supercarInsertIndex).map((tour) => (
-                        <TourCard key={getTourKey(tour)} tour={tour} onOpen={openQuick} />
-                      ))}
-                    </TourGrid>
-                    {showSupercars && <SupercarCollection />}
-                    {supercarInsertIndex < filteredTours.length && (
-                      <TourGrid>
-                        {filteredTours.slice(supercarInsertIndex).map((tour) => (
-                          <TourCard key={getTourKey(tour)} tour={tour} onOpen={openQuick} />
-                        ))}
-                      </TourGrid>
-                    )}
-                  </div>
+                {showSupercars ? (
+                  <div className="mt-5"><SupercarCollection /></div>
+                ) : filteredTours.length > 0 ? (
+                  <TourGrid>
+                    {filteredTours.map((tour) => (
+                      <TourCard key={getTourKey(tour)} tour={tour} onOpen={openQuick} />
+                    ))}
+                  </TourGrid>
                 ) : (
                   <div className="mx-auto w-full max-w-xl rounded-3xl border border-neutral-200 bg-white p-10 text-center">
                     <p className="font-frank text-2xl font-bold">

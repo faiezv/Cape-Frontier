@@ -611,23 +611,6 @@ export function TourCard({ tour, onOpen, onSubmitReview }) {
           className="h-full w-full object-cover motion-safe:transition-transform motion-safe:duration-700 motion-safe:group-hover:scale-[1.035]"
           onError={(e) => { if (!e.currentTarget.src.endsWith(FALLBACK_IMG)) e.currentTarget.src = FALLBACK_IMG; }}
         />
-        {/* Gift-wrap ribbon — promotional tours only */}
-        {tour.onPromo && (
-          <div role="img" aria-label="Promotional offer" className="pointer-events-none absolute inset-0 z-[1] overflow-hidden">
-            <div className="absolute left-[12%] top-0 h-full w-5 bg-gradient-to-r from-[#f00030] via-[#ff526d] to-[#ff002e] shadow-sm ring-1 ring-white/30" />
-            <div className="absolute inset-x-0 top-[20%] h-6 bg-gradient-to-b from-[#f00030] via-[#ff526d] to-[#ff002e] shadow-sm ring-1 ring-white/30" />
-            <div aria-hidden="true" className="absolute inset-x-0 top-[20%] h-6 overflow-hidden">
-              <div className="absolute inset-y-0 w-1/3 -skew-x-12 bg-gradient-to-r from-transparent via-white/75 to-transparent motion-safe:animate-[promoRibbonShine_3s_ease-in-out_infinite] motion-reduce:hidden" />
-            </div>
-            <style>{`@keyframes promoRibbonShine { 0%, 15% { left: -40%; } 65%, 100% { left: 110%; } }`}</style>
-            <svg aria-hidden="true" viewBox="0 0 80 64" className="absolute left-[calc(12%+10px)] top-[calc(20%+12px)] h-16 w-20 -translate-x-1/2 -translate-y-1/2 drop-shadow-sm">
-              <path d="M36 29 20 58 34 51 40 62 45 32M44 29 62 57 48 51 44 62 38 32" fill="#ff002e" />
-              <path d="M40 30C8 35 2 10 15 8 27 6 38 19 40 30ZM40 30C72 35 78 10 65 8 53 6 42 19 40 30Z" fill="#ff002e" stroke="#ff526d" strokeWidth="2" />
-              <path d="M35 29C23 17 15 15 13 19M45 29C57 17 65 15 67 19" fill="none" stroke="#ff9bac" strokeWidth="2" strokeLinecap="round" />
-              <rect x="34" y="24" width="12" height="13" rx="4" fill="#ff002e" stroke="#ff526d" />
-            </svg>
-          </div>
-        )}
 
       </div>
       <div className="flex flex-1 flex-col px-3 pb-3 pt-4">
