@@ -557,6 +557,7 @@ function Tours() {
   }));
 
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [builderOpen, setBuilderOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [promoHidden, setPromoHidden] = useState(false);
   const promoCompact = COMPACT_PROMO_BANNER;
@@ -790,7 +791,7 @@ function Tours() {
       cancelAnimationFrame(raf);
       clearTimeout(timeout);
     };
-  }, [filteredTours.length, showSupercars, supercarInsertIndex]);
+  }, [filteredTours.length, showSupercars, supercarInsertIndex, builderOpen]);
 
   // Refresh once all images loaded.
   useEffect(() => {
@@ -987,6 +988,16 @@ function Tours() {
                       menuLabel="Sort order"
                     />
 
+                    <button
+                      type="button"
+                      aria-expanded={builderOpen}
+                      aria-controls="builder-details"
+                      onClick={() => setBuilderOpen(v => !v)}
+                      className="inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-full border border-black bg-black px-3 py-3 text-xs font-semibold text-white transition hover:bg-neutral-800 active:scale-95 focus-visible:ring-4 focus-visible:ring-neutral-300 sm:px-4 sm:text-sm"
+                    >
+                      {builderOpen ? "Close builder" : "Build a tour"}
+                    </button>
+
                     {SHOW_FILTERS && (
                       <button
                         type="button"
@@ -1004,7 +1015,7 @@ function Tours() {
                   </div>
                 </div>
 
-                <BuildATour />
+                <BuildATour open={builderOpen} setOpen={setBuilderOpen} stickyTop={pinTopOffset} />
 
                 {/* Count + clear */}
                 <div className="mb-5 mt-4 flex items-center justify-between">
