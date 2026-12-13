@@ -136,6 +136,12 @@ historical -
 packages - 
 */
 
+// Keep the existing pricing array API while exposing promotion metadata.
+const withPromo = (rates, promo) => Object.assign(rates, { onPromo: true, ...promo });
+
+export const getTourPrice = (tour) =>
+  tour.pricing?.onPromo ? (tour.pricing.promoPrice ?? tour.priceBase) : tour.priceBase;
+
 export const tours = [
   // =========================================== ADRENALINE
   // HALF_DAY
@@ -833,7 +839,7 @@ export const tours = [
     minPeople: 1,
     minAge: 12,
 
-    pricing: [
+    pricing: withPromo([
       {
         category: "Adult",
         pricePerPerson: 2300,
@@ -845,7 +851,12 @@ export const tours = [
         note: "All-inclusive per child",
       },
 
-    ],
+    ], {
+      promoPrice: 2300,
+      promoDescription: "Enjoy this price drop and experience the adrenaline rush!",
+      promoNote: "Bring two extra friends to qualify",
+      promoOrder: 1,
+    }),
 
     additionalPricing: [
       {
@@ -3938,7 +3949,6 @@ export const tours = [
     id: 13 || "heritage-tour", // New tour ID to be assigned (e.g., 34)
     type: TOUR_TYPES.HISTORICAL,
     category: TOUR_MODIFIERS.FULL_DAY,
-    onPromo: true,
 
     title: "Heritage, Faith & Cape Flats Community Tour",
     slug: "heritage-faith-cape-flats-community-tour",
@@ -3981,7 +3991,7 @@ export const tours = [
     priceBase: 2500, // Price not specified in the brief
     minPeople: 4,
 
-    pricing: [
+    pricing: withPromo([
       {
         category: "Adults",
         pricePerPerson: 2100,
@@ -3997,7 +4007,12 @@ export const tours = [
         pricePerPerson: 0,
         note: "Minimum 1 adult participants.",
       },
-    ],
+    ], {
+      promoPrice: 2100,
+      promoDescription: "Cape Malay lunch included.",
+      promoNote: "",
+      promoOrder: 3,
+    }),
 
     additionalPricing: [],
     groupPricing: {
@@ -5106,7 +5121,7 @@ export const tours = [
     minPeople: 1,
     minAge: 0,
 
-    pricing: [
+    pricing: withPromo([
       {
         category: "Adults",
         pricePerPerson: 2450,
@@ -5127,7 +5142,12 @@ export const tours = [
         pricePerPerson: 0,
         note: "Free when not occupying a seat.",
       },
-    ],
+    ], {
+      promoPrice: 2450,
+      promoDescription: "A journey through history and natural wonder.",
+      promoNote: "All entry fees included",
+      promoOrder: 4,
+    }),
 
     additionalPricing: [],
 
@@ -5766,7 +5786,7 @@ export const tours = [
      * The per-person rates below are DERIVED from those totals. QUERY CLIENT:
      * confirm them, especially the 6 and 8 guest rows (see groupPricing).
      */
-    pricing: [
+    pricing: withPromo([
       {
         category: "Adult",
         pricePerPerson: 2550,
@@ -5782,7 +5802,12 @@ export const tours = [
         pricePerPerson: 1325,
         note: "Child supplement when travelling with 2 adults.",
       },
-    ],
+    ], {
+      promoPrice: 2550,
+      promoDescription: "Light breakfast, lunch & Castle of Good Hope entry included. Offer not to be missed!",
+      promoNote: "Children 5–12: R1,325 · Teens: adult rate",
+      promoOrder: 0,
+    }),
 
     additionalPricing: [
       {
@@ -6398,7 +6423,6 @@ export const tours = [
     id: 16,
     type: TOUR_TYPES.PACKAGES,
     category: TOUR_MODIFIERS.FULL_DAY,
-    onPromo: true,
     title: "Cape Peninsula Tour",
     slug: "peninsula-tour-2",
     canonicalPath: "/tours/peninsula-tour-2",
@@ -6439,7 +6463,7 @@ export const tours = [
     priceBase: 2500,
     minPeople: 2,
 
-    pricing: [
+    pricing: withPromo([
       {
         category: "Adults",
         pricePerPerson: 2500,
@@ -6460,7 +6484,12 @@ export const tours = [
         pricePerPerson: 0,
         note: "Free for children under 5.",
       },
-    ],
+    ], {
+      promoPrice: 2500,
+      promoDescription: "Promotional offer still continues.",
+      promoNote: "Children 5–11: R1,900",
+      promoOrder: 2,
+    }),
 
     groupPricing: {
       enabled: true,
@@ -15823,6 +15852,12 @@ export const tours = [
 
 
 ];
+
+// Compatibility with existing tour cards that read tour.onPromo.
+for (const tour of tours) {
+  if (tour.pricing?.onPromo) tour.onPromo = true;
+}
+
 
 export const getAllTourGalleryImages = (tour) => {
   if (!tour) return [];

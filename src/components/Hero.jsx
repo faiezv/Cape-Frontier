@@ -5,7 +5,7 @@ import { Link } from "react-router-dom";
 import { useLoadingNavigate } from "./useLoadingNavigate";
 import { resolveImage } from "../utils/ImageLoader.js";
 
-import { tours } from "../data/tours";
+import { tours, getTourPrice } from "../data/tours";
 import { site } from "../utils/siteConfig.js";
 
 // useLayoutEffect warns during SSR; fall back to useEffect on the server.
@@ -72,69 +72,32 @@ const FADE_S = 1.8; // cross-fade length in seconds
 // Every colour for a promo lives in its own class strings so a promo is one
 // self-contained object. (Tailwind needs full class names, no templating.)
 // -----------------------------------------------------------------------------
-// Resolve the canonical slug from the tour catalogue rather than a search URL.
-const promoTourPath = (pattern, fallback) => {
-  const tour = tours.find((t) => t.slug && pattern.test(t.title || ""));
-  return `/tours/${tour?.slug || fallback}`;
-};
-
-const promos = [
-  {
-    key: "city",
-    title: "Cape Town City Tour, Heritage, Culture & Culinary Experience",
-    short: "R2,550 p/p · Children 5–12: R1,325 · Teens: adult rate",
-    detail: "Light breakfast, lunch & Castle of Good Hope entry included. Offer not to be missed!",
-    cta: "See details",
-    to: promoTourPath(/cape town city.*(?:heritage|culture|culinary)/i, "cape-town-city-tour-heritage-culture-culinary-experience"),
-    image: slides[0]?.image,
-    card: "bg-[linear-gradient(110deg,#7c2d12,#ea580c)] text-white",
-    ctaClass: "bg-white text-slate-900 group-hover:bg-slate-100",
-  },
-  {
-    key: "paragliding",
-    title: "Paragliding",
-    short: "R2,300 p/p · Bring two extra friends to qualify",
-    detail: "Enjoy this price drop and experience the adrenaline rush!",
-    cta: "See details",
-    to: promoTourPath(/paragliding/i, "paragliding"),
-    image: slides[0]?.image,
-    card: "bg-[linear-gradient(110deg,#075985,#0891b2)] text-white",
-    ctaClass: "bg-white text-slate-900 group-hover:bg-slate-100",
-  },
-  {
-    key: "peninsula",
-    title: "Cape Peninsula Tour",
-    short: "R2,500 p/p · Children 5–11: R1,900",
-    detail: "Promotional offer still continues.",
-    cta: "See details",
-    to: "/tours/peninsula-tour-2",
-    image: resolveImage("src/assets/images/tours/packages/peninsula-tour/1.webp"),
-    card: "bg-[linear-gradient(110deg,#0938ef,#0891b2)] text-white",
-    ctaClass: "bg-white text-slate-900 group-hover:bg-slate-100",
-  },
-  {
-    key: "heritage",
-    title: "Heritage, Faith & Cape Flats Community Tour",
-    short: "R2,100 p/p",
-    detail: "Cape Malay lunch included.",
-    cta: "See details",
-    to: "/tours/heritage-faith-cape-flats-community-tour",
-    image: resolveImage("src/assets/images/tours/historical/cape-flats-heritage-faith/1.webp"),
-    card: "bg-[linear-gradient(110deg,#047857,#059669)] text-white",
-    ctaClass: "bg-white text-slate-900 group-hover:bg-slate-100",
-  },
-  {
-    key: "robben",
-    title: "Robben Island & Table Mountain Venture",
-    short: "R2,450 p/p · All entry fees included",
-    detail: "A journey through history and natural wonder.",
-    cta: "See details",
-    to: promoTourPath(/robben island.*table mountain|table mountain.*robben island/i, "robben-island-table-mountain-venture"),
-    image: slides[0]?.image,
-    card: "bg-[linear-gradient(110deg,#4338ca,#7c3aed)] text-white",
-    ctaClass: "bg-white text-slate-900 group-hover:bg-slate-100",
-  }
+const promoColors = [
+  "bg-[linear-gradient(110deg,#7c2d12,#ea580c)] text-white",
+  "bg-[linear-gradient(110deg,#075985,#0891b2)] text-white",
+  "bg-[linear-gradient(110deg,#0938ef,#0891b2)] text-white",
+  "bg-[linear-gradient(110deg,#047857,#059669)] text-white",
+  "bg-[linear-gradient(110deg,#4338ca,#7c3aed)] text-white",
 ];
+
+const promos = tours
+  .filter(tour => tour.slug && tour.pricing?.onPromo)
+  .sort((a, b) => (a.pricing.promoOrder ?? 99) - (b.pricing.promoOrder ?? 99))
+  .map((tour, index) => {
+    const pricing = tour.pricing;
+    const imagePath = tour.image || tour.images?.[0];
+    return {
+      key: tour.slug,
+      title: tour.title,
+      short: [`R${getTourPrice(tour).toLocaleString("en-US")} p/p`, pricing.promoNote].filter(Boolean).join(" · "),
+      detail: pricing.promoDescription,
+      cta: "See details",
+      to: `/tours/${tour.slug}`,
+      image: imagePath ? resolveImage(imagePath.replace(/^\/src\//, "src/")) : undefined,
+      card: promoColors[index % promoColors.length],
+      ctaClass: "bg-white text-slate-900 group-hover:bg-slate-100",
+    };
+  });
 
 // All promo CSS lives in one constant, so the <style> node never changes.
 //
@@ -247,7 +210,8 @@ const PromoBanner = ({
       <button type="button" aria-label="Previous promotion" onClick={() => onSelect((active - 1 + promos.length) % promos.length)} className={`promo-nav grid w-6 sm:w-9 self-stretch shrink-0 place-items-center text-white transition-[filter] duration-300 hover:brightness-125 focus-visible:outline focus-visible:outline-white ${promos[active].card}`}>
         <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
       </button>
-    <div className="grid min-w-0 flex-1 border-x border-white/25">
+    <div className="flex min-w-0 flex-1 flex-col border-x border-white/25">
+    <div className="grid flex-1">
       {promos.map((p, i) => {
         const isActive = i === active;
 
@@ -315,6 +279,11 @@ const PromoBanner = ({
           </div>
         );
       })}
+    </div>
+    <p className={`border-t border-white/20 px-3 py-2 text-center text-[10px] leading-relaxed text-white sm:text-[11px] ${promos[active].card}`}>
+      <span className="underline underline-offset-2">Advance booking is strongly recommended. All experiences are subject to availability.</span>{" "}
+      <Link to="/policies" className="whitespace-nowrap font-semibold underline underline-offset-2 transition-colors hover:text-sky-200">See policies</Link>
+    </p>
     </div>
 
       <button type="button" aria-label="Next promotion" onClick={() => onSelect((active + 1) % promos.length)} className={`promo-nav grid w-6 sm:w-9 self-stretch shrink-0 place-items-center text-white transition-[filter] duration-300 hover:brightness-125 focus-visible:outline focus-visible:outline-white ${promos[active].card}`}>
@@ -671,7 +640,7 @@ const Hero = () => {
           <div className="w-full max-w-5xl min-h-[200px] sm:min-h-[200px] md:min-h-[100px] lg:min-h-[80px]" />
 
           {/* Promo banner: Cape Peninsula + Heritage, one at a time */}
-          <PromoBanner
+          {promos.length > 0 && <PromoBanner
             innerRef={promoRef}
             active={promoState.active}
             onSelect={selectPromo}
@@ -679,7 +648,7 @@ const Hero = () => {
             onGo={goTo}
             setPaused={setPromoPaused}
             ready={promoReady}
-          />
+          />}
         </div>
 
         {/* Bottom scroll CTA - a real link, so it works without JS too */}
