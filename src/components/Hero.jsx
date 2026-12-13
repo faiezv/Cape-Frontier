@@ -5,6 +5,7 @@ import { Link } from "react-router-dom";
 import { useLoadingNavigate } from "./useLoadingNavigate";
 import { resolveImage } from "../utils/ImageLoader.js";
 
+import { tours } from "../data/tours";
 import { site } from "../utils/siteConfig.js";
 
 // useLayoutEffect warns during SSR; fall back to useEffect on the server.
@@ -57,7 +58,7 @@ if (import.meta.env?.DEV && slides.length === 0) {
 }
 
 const SLIDE_MS = 6500;
-const PROMO_MS = 5000; // how long each promo stays visible
+const PROMO_MS = 8500; // how long each promo stays visible
 
 // Hero photo: calm by design. Photos only cross-fade (no zoom, no movement) and
 // nothing about them reacts to scrolling. Set SLIDE_AUTOPLAY to false for one
@@ -71,37 +72,68 @@ const FADE_S = 1.8; // cross-fade length in seconds
 // Every colour for a promo lives in its own class strings so a promo is one
 // self-contained object. (Tailwind needs full class names, no templating.)
 // -----------------------------------------------------------------------------
+// Resolve the canonical slug from the tour catalogue rather than a search URL.
+const promoTourPath = (pattern, fallback) => {
+  const tour = tours.find((t) => t.slug && pattern.test(t.title || ""));
+  return `/tours/${tour?.slug || fallback}`;
+};
+
 const promos = [
+  {
+    key: "city",
+    title: "Cape Town City Tour, Heritage, Culture & Culinary Experience",
+    short: "R2,550 p/p · Children 5–12: R1,325 · Teens: adult rate",
+    detail: "Light breakfast, lunch & Castle of Good Hope entry included. Offer not to be missed!",
+    cta: "See details",
+    to: promoTourPath(/cape town city.*(?:heritage|culture|culinary)/i, "cape-town-city-tour-heritage-culture-culinary-experience"),
+    image: slides[0]?.image,
+    card: "bg-[linear-gradient(110deg,#7c2d12,#ea580c)] text-white",
+    ctaClass: "bg-white text-slate-900 group-hover:bg-slate-100",
+  },
+  {
+    key: "paragliding",
+    title: "Paragliding",
+    short: "R2,300 p/p · Bring two extra friends to qualify",
+    detail: "Enjoy this price drop and experience the adrenaline rush!",
+    cta: "See details",
+    to: promoTourPath(/paragliding/i, "paragliding"),
+    image: slides[0]?.image,
+    card: "bg-[linear-gradient(110deg,#075985,#0891b2)] text-white",
+    ctaClass: "bg-white text-slate-900 group-hover:bg-slate-100",
+  },
   {
     key: "peninsula",
     title: "Cape Peninsula Tour",
-    short: "Entry fees included.",
-    badge: "Limited time",
-    cta: "View tour",
-    to: "/tours/peninsula-tour-2", // tour slug
-    image: resolveImage(
-      "src/assets/images/tours/packages/peninsula-tour/1.webp",
-    ),
-    // colours: ocean blue -> cyan
-    card: "bg-[linear-gradient(110deg,#0938ef_0%,#2f6bff_55%,#22d3ee_100%)] text-white",
-    badgeClass: "bg-white/20 text-white ring-1 ring-white/40",
-    ctaClass: "bg-white text-[#0938ef] group-hover:bg-sky-50",
+    short: "R2,500 p/p · Children 5–11: R1,900",
+    detail: "Promotional offer still continues.",
+    cta: "See details",
+    to: "/tours/peninsula-tour-2",
+    image: resolveImage("src/assets/images/tours/packages/peninsula-tour/1.webp"),
+    card: "bg-[linear-gradient(110deg,#0938ef,#0891b2)] text-white",
+    ctaClass: "bg-white text-slate-900 group-hover:bg-slate-100",
   },
   {
     key: "heritage",
-    title: "Heritage Cape Flats Community Tour",
-    short: "Groups of 7–10 save 20%.",
-    badge: "Must experience",
-    cta: "View tour",
-    to: "/tours/heritage-faith-cape-flats-community-tour", // TODO: replace with the real slug
-    image: resolveImage(
-      "src/assets/images/tours/historical/cape-flats-heritage-faith/1.webp",
-    ),
-    // colours: emerald -> lime
-    card: "bg-[linear-gradient(110deg,#047857_0%,#10b981_55%,#bef264_100%)] text-white",
-    badgeClass: "bg-white/20 text-white ring-1 ring-white/40",
-    ctaClass: "bg-white text-emerald-700 group-hover:bg-emerald-50",
+    title: "Heritage, Faith & Cape Flats Community Tour",
+    short: "R2,100 p/p",
+    detail: "Cape Malay lunch included.",
+    cta: "See details",
+    to: "/tours/heritage-faith-cape-flats-community-tour",
+    image: resolveImage("src/assets/images/tours/historical/cape-flats-heritage-faith/1.webp"),
+    card: "bg-[linear-gradient(110deg,#047857,#059669)] text-white",
+    ctaClass: "bg-white text-slate-900 group-hover:bg-slate-100",
   },
+  {
+    key: "robben",
+    title: "Robben Island & Table Mountain Venture",
+    short: "R2,450 p/p · All entry fees included",
+    detail: "A journey through history and natural wonder.",
+    cta: "See details",
+    to: promoTourPath(/robben island.*table mountain|table mountain.*robben island/i, "robben-island-table-mountain-venture"),
+    image: slides[0]?.image,
+    card: "bg-[linear-gradient(110deg,#4338ca,#7c3aed)] text-white",
+    ctaClass: "bg-white text-slate-900 group-hover:bg-slate-100",
+  }
 ];
 
 // All promo CSS lives in one constant, so the <style> node never changes.
@@ -121,8 +153,10 @@ const PROMO_CSS = `
   }
   /* One diagonal light sweep, then a long rest. transform only. */
   @keyframes promoShine {
-    0%        { transform: translateX(-160%) skewX(-24deg); }
-    22%, 100% { transform: translateX(700%)  skewX(-24deg); }
+    0% { transform: translateX(-110%) skewX(-18deg); opacity: 0; }
+    5% { opacity: 1; }
+    38% { transform: translateX(110%) skewX(-18deg); opacity: 1; }
+    39%, 100% { transform: translateX(110%) skewX(-18deg); opacity: 0; }
   }
 
   /* Slides share one grid cell and cross-fade. Inactive slides become
@@ -142,8 +176,13 @@ const PROMO_CSS = `
     transition: opacity 0.5s ease 0.1s, transform 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.1s, visibility 0s;
   }
 
-  .promo-slide[data-active="true"] .promo-shine { animation: promoShine 6.5s ease-in-out 0.6s infinite; }
+  .promo-slide[data-active="true"] .promo-shine { animation: promoShine 5s linear infinite; }
 
+  .promo-nav:first-child { border-radius: 8px 0 0 8px; }
+  .promo-nav:last-child { border-radius: 0 8px 8px 0; }
+  .promo-nav svg { transition: transform 250ms ease; }
+  .promo-nav:first-child:hover svg { transform: translateX(-2px); }
+  .promo-nav:last-child:hover svg { transform: translateX(2px); }
   .promo-fill { transform-origin: left; animation: promoFill ${PROMO_MS}ms linear forwards; }
 
   @media (prefers-reduced-motion: reduce) {
@@ -176,11 +215,39 @@ const PromoBanner = ({
     ref={innerRef}
     onMouseEnter={() => setPaused(true)}
     onMouseLeave={() => setPaused(false)}
-    className="relative mt-3 w-full max-w-xl self-center px-2 sm:mt-0 sm:px-0"
+    className="relative mt-3 w-full max-w-3xl self-center px-2 sm:mt-0 sm:px-0"
   >
     <style>{PROMO_CSS}</style>
 
-    <div className="grid">
+    <div className="mb-2 flex flex-wrap items-center justify-center gap-1.5 text-[11px] sm:justify-end sm:text-xs">
+      {/* Single progress pill: fills the spare space to the left. */}
+      <div
+        className="relative flex min-w-[76px] flex-1 self-stretch items-center justify-center overflow-hidden rounded-full bg-black/65 px-3 py-1.5 text-white ring-1 ring-inset ring-white/20"
+        role="group"
+        aria-label={`Promotion ${active + 1} of ${promos.length}`}
+      >
+        <span key={active} aria-hidden="true" className="absolute inset-0 overflow-hidden rounded-full">
+          {ready && (
+            <span
+              style={{ animationPlayState: paused ? "paused" : "running" }}
+              className={`promo-fill absolute inset-0 ${promos[active].card}`}
+            />
+          )}
+        </span>
+        <span className="relative z-10 flex items-center gap-1.5 whitespace-nowrap font-bold tabular-nums tracking-wide">
+          <svg aria-hidden="true" className="h-3 w-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+          {String(active + 1).padStart(2, "0")} / {String(promos.length).padStart(2, "0")}
+        </span>
+      </div>
+      <span className="inline-flex items-center gap-1.5 rounded-full bg-black/60 px-3 py-1.5 font-semibold text-white"><svg aria-hidden="true" className="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M20 10c0 5-8 10-8 10S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg><span>Pick-up points within a 4 km radius</span></span>
+      <span className="inline-flex items-center gap-1.5 rounded-full bg-black/60 px-3 py-1.5 font-semibold text-white"><svg aria-hidden="true" className="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m20 0v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/><circle cx="9" cy="7" r="4"/></svg><span>Shared tours</span></span>
+      <a href={`mailto:admin@cape-frontier.co.za?subject=${encodeURIComponent(`Private tour request: ${promos[active].title}`)}`} className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 font-semibold text-slate-900 transition hover:bg-sky-100"><svg aria-hidden="true" className="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg><span>Private tours on request</span></a>
+    </div>
+    <div className="flex items-stretch gap-0 overflow-hidden shadow-[0_12px_35px_rgba(0,0,0,0.32)]">
+      <button type="button" aria-label="Previous promotion" onClick={() => onSelect((active - 1 + promos.length) % promos.length)} className={`promo-nav grid w-6 sm:w-9 self-stretch shrink-0 place-items-center text-white transition-[filter] duration-300 hover:brightness-125 focus-visible:outline focus-visible:outline-white ${promos[active].card}`}>
+        <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
+      </button>
+    <div className="grid min-w-0 flex-1 border-x border-white/25">
       {promos.map((p, i) => {
         const isActive = i === active;
 
@@ -196,7 +263,7 @@ const PromoBanner = ({
               aria-label={`${p.cta}: ${p.title}`}
               aria-hidden={!isActive}
               tabIndex={isActive ? 0 : -1}
-              className={`group relative isolate flex h-[60px] w-full transform-gpu items-center gap-3 overflow-hidden rounded-2xl p-2 pr-2.5 shadow-[0_10px_24px_rgba(0,0,0,0.28),inset_0_1px_0_rgba(255,255,255,0.35)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:h-[68px] sm:gap-3.5 ${p.card}`}
+              className={`group relative isolate grid h-full min-h-[136px] w-full transform-gpu grid-cols-[48px_minmax(0,1fr)] grid-rows-[1fr_auto] overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white sm:min-h-[120px] sm:grid-cols-[100px_minmax(0,1fr)_auto] sm:grid-rows-1 ${p.card}`}
             >
               {/* top gloss */}
               <span
@@ -206,13 +273,13 @@ const PromoBanner = ({
               {/* light sweep */}
               <span
                 aria-hidden="true"
-                className="promo-shine pointer-events-none absolute inset-y-0 left-0 -z-10 w-[10%] bg-[linear-gradient(90deg,transparent,rgba(255,255,255,0.45),transparent)]"
+                className="promo-shine pointer-events-none absolute inset-0 z-20 bg-[linear-gradient(90deg,transparent_35%,rgba(255,255,255,0.16)_50%,transparent_65%)]"
               />
 
               {/* Round cover photo */}
               <span
                 aria-hidden="true"
-                className="aspect-square h-full shrink-0 overflow-hidden rounded-xl bg-black/10 ring-2 ring-white/70"
+                className="relative row-span-2 min-h-0 self-stretch overflow-hidden bg-black/10 sm:row-span-1"
               >
                 {p.image && (
                   <img
@@ -221,43 +288,26 @@ const PromoBanner = ({
                     loading="eager"
                     decoding="async"
                     draggable={false}
-                    className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-110"
+                    className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-110"
                   />
                 )}
               </span>
 
               {/* Copy */}
-              <span className="min-w-0 flex-1 leading-tight">
-                <strong className="block truncate text-[14px] font-extrabold sm:text-base">
+              <span className="min-w-0 self-center px-3 pt-3 leading-tight sm:px-4 sm:py-3">
+                <strong className="block text-[13px] font-bold tracking-[-0.015em] leading-[1.2] sm:text-[16px]">
                   {p.title}
                 </strong>
-                <span className="mt-0.5 block truncate text-[12px] font-medium text-white/90 sm:text-[13px]">
+                <span className="mt-1 block text-[12px] font-semibold tabular-nums text-white sm:text-[13px]">
                   {p.short}
                 </span>
+                <span className="mt-1 block text-[11px] font-normal leading-snug text-white/90 sm:text-xs">{p.detail}</span>
               </span>
 
-              {/* Offer chip (tablet and up) */}
-              <span
-                aria-hidden="true"
-                className={`hidden shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.06em] sm:inline-block ${p.badgeClass}`}
-              >
-                {p.badge}
-              </span>
-
-              {/* Arrow */}
-              <span
-                aria-hidden="true"
-                className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full shadow-[0_4px_10px_rgba(0,0,0,0.22)] transition-colors sm:h-9 sm:w-9 ${p.ctaClass}`}
-              >
-                <svg
-                  className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-0.5"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.6"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
+              {/* Details CTA */}
+              <span className={`relative z-30 mx-3 mb-3 mt-2 inline-flex w-fit shrink-0 items-center justify-center gap-2 px-3 py-2 text-[11px] font-semibold tracking-wide transition-all duration-300 group-hover:shadow-lg sm:mx-3 sm:my-0 sm:self-center sm:px-4 sm:text-xs ${p.ctaClass}`}>
+                {p.cta}
+                <svg className="hidden h-4 w-4 sm:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <path d="M5 12h14m-6-6 6 6-6 6" />
                 </svg>
               </span>
@@ -267,33 +317,12 @@ const PromoBanner = ({
       })}
     </div>
 
-    {/* Progress bars: the active one fills over PROMO_MS, all are clickable */}
-    <div className="mt-0.5 flex justify-center gap-2">
-      {promos.map((p, i) => {
-        const isActive = i === active;
-
-        return (
-          <button
-            key={p.key}
-            type="button"
-            aria-label={`Show ${p.title}`}
-            aria-current={isActive}
-            onClick={() => onSelect(i)}
-            className="py-2"
-          >
-            <span className="relative block h-1 w-8 overflow-hidden rounded-full bg-white/40 shadow-[0_1px_3px_rgba(0,0,0,0.35)] transition-colors hover:bg-white/60 sm:w-10">
-              {isActive && ready && (
-                <span
-                  aria-hidden="true"
-                  style={{ animationPlayState: paused ? "paused" : "running" }}
-                  className="promo-fill absolute inset-0 rounded-full bg-white"
-                />
-              )}
-            </span>
-          </button>
-        );
-      })}
+      <button type="button" aria-label="Next promotion" onClick={() => onSelect((active + 1) % promos.length)} className={`promo-nav grid w-6 sm:w-9 self-stretch shrink-0 place-items-center text-white transition-[filter] duration-300 hover:brightness-125 focus-visible:outline focus-visible:outline-white ${promos[active].card}`}>
+        <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
+      </button>
     </div>
+
+
   </div>
 );
 
