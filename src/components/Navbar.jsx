@@ -16,10 +16,11 @@ gsap.registerPlugin(ScrollTrigger);
 const navItems = [
   { label: "Home", target: "Home", icon: "home" },
   { label: "About", target: "About", icon: "about" },
-  { label: "Stories", target: "Stories", icon: "stories" },
+  // { label: "Stories", target: "Stories", icon: "stories" },
   { label: "Gallery", target: "/gallery", icon: "gallery" },
   { label: "Tours", target: "/tours", icon: "tours" },
   { label: "FAQ", target: "/policies", icon: "faq" },
+  { label: "The Capetonian", target: "/the-capetonian", icon: "the-capetonian" },
 ];
 
 // Policy shortcuts shown in the mobile sidebar

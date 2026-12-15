@@ -992,7 +992,7 @@ function Tours() {
                       }}
                       className={`inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-full border px-3 py-3 text-xs font-semibold transition active:scale-95 sm:px-4 sm:text-sm ${showSupercars ? "border-blue-600 bg-blue-600 text-white" : "border-neutral-300 bg-white text-neutral-800 hover:border-blue-500 hover:text-blue-600"}`}
                     >
-                      Luxury cars
+                      Luxury vehicle tours
                     </button>
 
                     <button

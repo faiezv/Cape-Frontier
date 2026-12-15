@@ -127,27 +127,32 @@ const PROMO_CSS = `
     39%, 100% { transform: translateX(110%) skewX(-18deg); opacity: 0; }
   }
 
-  /* Masked vertical slide: no opacity animation. */
-  .promo-slide {
-    visibility: hidden;
-    transform: translateY(-100%);
-    pointer-events: none;
-    transition: transform 0.85s cubic-bezier(0.76, 0, 0.24, 1), visibility 0s linear 0.85s;
+  /* Instant colour change, quick directional text cross-fade. */
+  .promo-slide { visibility: hidden; pointer-events: none; }
+  .promo-slide[data-active="true"] { z-index: 1; visibility: visible; pointer-events: auto; }
+  .promo-slide[data-exiting="true"] { z-index: 2; visibility: visible; pointer-events: none; }
+  .promo-slide[data-exiting="true"] > .group { background: transparent !important; }
+  .promo-slide[data-exiting="true"] .promo-shine,
+  .promo-slide[data-exiting="true"] > .group > span { visibility: hidden; }
+  .promo-slide[data-exiting="true"] .promo-details { pointer-events: none; }
+  .promo-slide[data-entering="true"] .promo-copy,
+  .promo-slide[data-entering="true"] .promo-details { animation: promoEnter 220ms linear both; }
+  .promo-slide[data-exiting="true"] .promo-copy,
+  .promo-slide[data-exiting="true"] .promo-details { animation: promoExit 220ms linear both; }
+  @keyframes promoEnter {
+    from { transform: translateX(var(--promo-enter)); opacity: 0; }
+    to { transform: translateX(0); opacity: 1; }
   }
-  .promo-slide[data-active="true"] {
-    visibility: visible;
-    transform: translateY(0);
-    pointer-events: auto;
-    z-index: 1;
-    transition: transform 0.85s cubic-bezier(0.76, 0, 0.24, 1), visibility 0s;
-  }
-  .promo-slide[data-active="false"]:not([data-exiting="true"]) {
-    transform: translateY(100%);
-    transition: none;
+  @keyframes promoExit {
+    from { transform: translateX(0); opacity: 1; }
+    to { transform: translateX(var(--promo-exit)); opacity: 0; }
   }
 
   .promo-slide[data-active="true"] .promo-shine { animation: promoShine 5s linear infinite; }
 
+  .promo-nav { position: relative; z-index: 40; cursor: pointer; pointer-events: auto; background: var(--promo-nav-bg); transition: background 250ms ease, color 250ms ease; }
+  .promo-nav:hover, .promo-nav:focus-visible { background: #fff; color: var(--promo-nav-bg); }
+  .promo-details:hover, .promo-details:focus-visible { background: #0938ef; color: #fff; }
   .promo-nav:first-child { border-radius: 8px 0 0 8px; }
   .promo-nav:last-child { border-radius: 0 8px 8px 0; }
   .promo-nav svg { transition: transform 250ms ease; }
@@ -156,7 +161,9 @@ const PROMO_CSS = `
   .promo-fill { transform-origin: left; animation: promoFill ${PROMO_MS}ms linear forwards; }
 
   @media (prefers-reduced-motion: reduce) {
-    .promo-slide, .promo-slide[data-active="true"], .promo-slide[data-active="false"]:not([data-exiting="true"]) { transition: none; transform: none; }
+    .promo-slide, .promo-slide[data-active="true"], .promo-slide[data-active="false"]:not([data-exiting="true"]) { transition: none; transform: none; animation: none; mask-image: none; }
+    .promo-slide[data-exiting="true"] { visibility: hidden; }
+    .promo-slide .promo-copy, .promo-slide .promo-details { animation: none !important; }
     .promo-slide[data-active="true"] .promo-shine { animation: none; }
     .promo-shine { display: none; }
     .promo-fill { animation: none; transform: scaleX(1); }
@@ -176,6 +183,7 @@ const PromoBanner = ({
   innerRef,
   active,
   previousActive,
+  direction,
   onSelect,
   paused,
   setPaused,
@@ -189,22 +197,12 @@ const PromoBanner = ({
     onMouseLeave={() => setPaused(false)}
     onFocusCapture={() => setPaused(true)}
     onBlurCapture={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setPaused(false); }}
-    className="relative w-full max-w-5xl self-center"
+    className="relative z-50 isolate pointer-events-auto w-full max-w-5xl self-center"
   >
     <style>{PROMO_CSS}</style>
 
-    <div className="mb-1 hidden items-center justify-end gap-2 text-xs text-white sm:flex">
-      {promos.length > 1 && (
-        <div className="flex items-center gap-2" aria-label={`Promotion ${active + 1} of ${promos.length}`}>
-          <span className="relative h-0.5 hidden w-12 overflow-hidden bg-white/40 sm:block sm:w-20">
-            {ready && <span key={active} style={{ animationPlayState: paused ? "paused" : "running" }} className="promo-fill absolute inset-0 bg-white" />}
-          </span>
-          <span className="tabular-nums">{active + 1} / {promos.length}</span>
-        </div>
-      )}
-    </div>
     <div className="flex items-stretch gap-0 overflow-hidden rounded-lg shadow-[0_12px_35px_rgba(0,0,0,0.32)]">
-      <button type="button" aria-label="Previous promotion" onClick={() => onSelect((active - 1 + promos.length) % promos.length)} hidden={promos.length <= 1} className={`promo-nav ${promos.length > 1 ? "grid" : "hidden"} w-7 sm:w-9 self-stretch shrink-0 place-items-center text-white transition-[filter] duration-300 hover:brightness-125 focus-visible:outline focus-visible:outline-white ${promos[active].card}`}>
+      <button type="button" aria-label="Previous promotion" onClick={() => onSelect((active - 1 + promos.length) % promos.length, -1)} style={{ "--promo-nav-bg": active % 2 === 0 ? "#123b85" : "#047857" }} hidden={promos.length <= 1} className={`promo-nav ${promos.length > 1 ? "grid" : "hidden"} w-7 sm:w-9 self-stretch shrink-0 place-items-center text-white transition-[filter] duration-300 hover:brightness-125 focus-visible:outline focus-visible:outline-white`}>
         <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
       </button>
     <div className="flex min-w-0 flex-1 flex-col border-x border-white/25">
@@ -216,12 +214,14 @@ const PromoBanner = ({
           <div
             key={p.key}
             data-active={isActive}
+            data-entering={isActive && previousActive !== undefined}
+            style={{ "--promo-enter": direction === -1 ? "-32px" : "32px", "--promo-exit": direction === -1 ? "32px" : "-32px" }}
             data-exiting={!isActive && i === previousActive}
             className="promo-slide col-start-1 row-start-1"
           >
             <div
               aria-hidden={!isActive}
-              className={`group relative isolate grid h-full w-full transform-gpu grid-cols-[64px_minmax(0,1fr)] grid-rows-[1fr_auto] overflow-hidden sm:min-h-[144px] sm:grid-cols-[120px_minmax(0,1fr)_auto] sm:grid-rows-1 ${p.card}`}
+              className={`group relative isolate grid h-full w-full transform-gpu grid-cols-[minmax(0,1fr)_auto] grid-rows-1 overflow-hidden min-h-[54px] sm:min-h-[56px] ${p.card}`}
             >
               {/* top gloss */}
               <span
@@ -234,41 +234,23 @@ const PromoBanner = ({
                 className="promo-shine pointer-events-none absolute inset-0 z-20 bg-[linear-gradient(90deg,transparent_35%,rgba(255,255,255,0.16)_50%,transparent_65%)]"
               />
 
-              {/* Round cover photo */}
-              <span
-                aria-hidden="true"
-                className="relative row-span-2 min-h-0 self-stretch overflow-hidden bg-black/10 sm:row-span-1"
-              >
-                {p.image && (
-                  <img
-                    src={toSrc(p.image)}
-                    alt=""
-                    loading="eager"
-                    decoding="async"
-                    draggable={false}
-                    className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-110"
-                  />
-                )}
-              </span>
+              {/* Compact promotional copy */}
+              <div className="promo-copy relative z-30 col-start-1 row-start-1 flex min-w-0 flex-wrap items-center content-center gap-x-3 gap-y-1 px-2 py-1.5 leading-tight sm:px-3">
+                <strong className="min-w-0 text-[12px] font-bold sm:text-[15px]" title={p.title}>{p.title}</strong>
+                <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[11px] sm:contents sm:text-[13px]">
+                  <span className="shrink-0 font-semibold tabular-nums"><span className="sm:hidden">{p.short.split(" · ")[0]}</span><span className="hidden sm:inline">{p.short}</span></span>
+                  <span className="hidden min-w-0 text-white/90 sm:inline" title={p.detail}>{p.detail}</span>
 
-              {/* Copy */}
-              <span className="min-w-0 self-end px-2 pt-2 leading-tight sm:self-center sm:px-4 sm:py-3">
-                <strong className="line-clamp-2 text-[12px] sm:block font-bold tracking-[-0.015em] leading-[1.2] sm:text-[16px]">
-                  {p.title}
-                </strong>
-                <span className="mt-1 block text-[12px] font-semibold tabular-nums text-white sm:text-[13px]">
-                  <span className="sm:hidden">{p.short.split(" · ")[0]}</span><span className="hidden sm:inline">{p.short}</span>
-                </span>
-                <span className="mt-1 hidden sm:block text-[11px] font-normal leading-snug text-white/90 sm:text-xs">{p.detail}</span>
-                <span className="mt-2 hidden sm:block text-[10px] leading-snug text-white/90 sm:text-[11px]">Advance booking is strongly recommended. All experiences are subject to availability.</span>
-              </span>
-              <Link to={p.to} onClick={(e) => onGo(e, p.to)} tabIndex={isActive ? 0 : -1}
-                aria-busy={pendingTo === p.to}
-                className="relative z-30 col-start-2 row-start-2 mx-2 mb-1 inline-flex min-h-6 w-fit max-w-full items-center justify-start gap-1 self-start whitespace-nowrap rounded-sm text-[10px] font-medium leading-none text-white/90 underline-offset-4 hover:text-white hover:underline focus-visible:outline focus-visible:outline-white sm:col-start-3 sm:row-start-1 sm:mx-4 sm:my-0 sm:self-center sm:text-xs">
-                {pendingTo === p.to && <Spinner />}
-                {pendingTo === p.to ? "Loading…" : p.cta}
-                {pendingTo !== p.to && <span aria-hidden="true">→</span>}
-              </Link>
+                </div>
+                <span className="basis-full text-[10px] text-white/90 sm:text-[11px]" title="Advance booking is strongly recommended. All experiences are subject to availability.">Advance booking is strongly recommended. All experiences are subject to availability.</span>
+              </div>
+                  <Link to={p.to} onClick={(e) => onGo(e, p.to)} tabIndex={isActive ? 0 : -1}
+                    aria-busy={pendingTo === p.to}
+                    className="promo-details pointer-events-auto relative z-30 col-start-2 row-start-1 ml-auto mr-2 self-center inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-sm bg-white px-3 py-1.5 text-[11px] sm:mr-4 sm:text-xs font-semibold text-slate-900 transition-colors hover:bg-[#0938ef] hover:text-white focus-visible:outline focus-visible:outline-white">
+                    {pendingTo === p.to && <Spinner />}
+                    {pendingTo === p.to ? "Loading…" : p.cta}
+                    {pendingTo !== p.to && <span aria-hidden="true">→</span>}
+                  </Link>
             </div>
           </div>
         );
@@ -277,20 +259,19 @@ const PromoBanner = ({
 
     </div>
 
-      <button type="button" aria-label="Next promotion" onClick={() => onSelect((active + 1) % promos.length)} hidden={promos.length <= 1} className={`promo-nav ${promos.length > 1 ? "grid" : "hidden"} w-7 sm:w-9 self-stretch shrink-0 place-items-center text-white transition-[filter] duration-300 hover:brightness-125 focus-visible:outline focus-visible:outline-white ${promos[active].card}`}>
+      <button type="button" aria-label="Next promotion" onClick={() => onSelect((active + 1) % promos.length)} style={{ "--promo-nav-bg": active % 2 === 0 ? "#123b85" : "#047857" }} hidden={promos.length <= 1} className={`promo-nav ${promos.length > 1 ? "grid" : "hidden"} w-7 sm:w-9 self-stretch shrink-0 place-items-center text-white transition-[filter] duration-300 hover:brightness-125 focus-visible:outline focus-visible:outline-white`}>
         <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
       </button>
     </div>
-    <div className="mt-1 flex items-center justify-center gap-2 text-[10px] sm:mt-1.5 sm:text-xs">
-      <Link to="/policies" onClick={(e) => onGo(e, "/policies")} aria-busy={pendingTo === "/policies"} className="hero-ghost hero-policy rounded-full border border-[#60a5fa] bg-transparent px-3 py-1 sm:py-1.5 font-semibold text-white">
-        {pendingTo === "/policies" && <Spinner />}
-        <span>{pendingTo === "/policies" ? "Loading…" : "See policies"}</span>
-      </Link>
-      <Link to="/tours" onClick={(e) => onGo(e, "/tours")} aria-busy={pendingTo === "/tours"} className="hero-ghost rounded-full border border-white/70 bg-white px-3 py-1 sm:py-1.5 font-semibold text-black">
-        {pendingTo === "/tours" && <Spinner />}
-        <span>{pendingTo === "/tours" ? "Loading…" : "Browse all tours"}</span>
-        {pendingTo !== "/tours" && <span aria-hidden="true">→</span>}
-      </Link>
+    <div className="mt-1 hidden items-center justify-end gap-2 text-xs text-white sm:flex">
+      {promos.length > 1 && (
+        <div className="flex items-center gap-2" aria-label={`Promotion ${active + 1} of ${promos.length}`}>
+          <span className="relative h-0.5 hidden w-12 overflow-hidden bg-white/40 sm:block sm:w-20">
+            {ready && <span key={active} style={{ animationPlayState: paused ? "paused" : "running" }} className="promo-fill absolute inset-0 bg-white" />}
+          </span>
+          <span className="tabular-nums">{active + 1} / {promos.length}</span>
+        </div>
+      )}
     </div>
   </div>
 );
@@ -544,11 +525,11 @@ const Hero = () => {
   }, [extrasReady]);
 
   // Rotate promos (one visible at a time; pauses on hover / hidden tab)
-  const selectPromo = (next) => {
+  const selectPromo = (next, direction = 1) => {
     if (promoLock.current || next === promoState.active) return;
     promoLock.current = true;
-    setPromoState(s => ({ active: next, previous: s.active }));
-    promoUnlock.current = setTimeout(() => { promoLock.current = false; }, 880);
+    setPromoState(s => ({ active: next, previous: s.active, direction }));
+    promoUnlock.current = setTimeout(() => { promoLock.current = false; setPromoState(s => ({ active: s.active, direction: s.direction })); }, 250);
   };
 
   useEffect(() => {
@@ -644,7 +625,7 @@ const Hero = () => {
       {/* Background glow */}
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(255,255,255,0.14),transparent_36%)]" />
 
-      <div className="relative z-20 flex h-full flex-col">
+      <div className="relative z-20 flex h-full flex-col pointer-events-auto">
         <div
           ref={contentRef}
           className="flex min-h-0 flex-1 flex-col items-center justify-start gap-3 px-4 pb-16 pt-[calc(5rem+env(safe-area-inset-top))] sm:gap-4 sm:px-6 sm:pt-28 md:px-8 lg:px-10 lg:pt-28"
@@ -652,18 +633,13 @@ const Hero = () => {
           {/* SEO: the page needs exactly one <h1>. */}
           <h1 className="sr-only">{site.heroH1}</h1>
 
-          {promos.length === 0 && (
-            <Link to="/tours" onClick={(e) => goTo(e, "/tours")} className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-black transition-colors hover:bg-[#0938ef] hover:text-white">
-              {pendingTo === "/tours" && <Spinner />}
-              {pendingTo === "/tours" ? "Loading…" : "Browse all tours →"}
-            </Link>
-          )}
 
           {/* Promo banner: Cape Peninsula + Heritage, one at a time */}
           {promos.length > 0 && <PromoBanner
             innerRef={promoRef}
             active={promoState.active}
             previousActive={promoState.previous}
+            direction={promoState.direction}
             onSelect={selectPromo}
             paused={promoPaused || !!pendingTo}
             setPaused={setPromoPaused}

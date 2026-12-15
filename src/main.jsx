@@ -11,6 +11,7 @@ import Home from './pages/Home.jsx'
 import Tour from './pages/Tours.jsx'
 import TourDetails from './pages/TourDetails'
 import Policies from './pages/Policies.jsx'
+import TheCapetonian from './pages/TheCapetonian.jsx'
 import Gallery from './pages/Gallery.jsx'
 import PageNotFound from './pages/PageNotFound.jsx'
 import CheckoutPaystack from './pages/CheckoutPaystack'
@@ -26,6 +27,7 @@ const routes = [
       { path: 'tours', element: <Tour /> },
       { path: 'gallery', element: <Gallery /> },
       { path: 'policies', element: <Policies /> },
+      { path: 'the-capetonian', element: <TheCapetonian /> },
       { path: 'checkout', element: <CheckoutPaystack /> },
       { path: 'success', element: <CheckoutSuccessPaystack /> },
     ],
