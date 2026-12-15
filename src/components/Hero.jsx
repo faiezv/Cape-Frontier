@@ -197,7 +197,7 @@ const PromoBanner = ({
     onMouseLeave={() => setPaused(false)}
     onFocusCapture={() => setPaused(true)}
     onBlurCapture={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setPaused(false); }}
-    className="relative z-50 isolate pointer-events-auto w-full max-w-5xl self-center"
+    className="relative z-50 isolate pointer-events-auto w-full max-w-5xl self-center mt-6 sm:mt-8"
   >
     <style>{PROMO_CSS}</style>
 
