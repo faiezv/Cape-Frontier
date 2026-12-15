@@ -2,11 +2,10 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 're
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 
-import Hero from '../About/Hero.jsx'
+import Hero from '../About/AboutHero.jsx'
 import TestimonialsSection from './TestimonialsSection'
 import reviews from '../../data/reviews.js'
 import tours from '../../data/tours.js'
-import ContactPlatforms from '../ContactPlatforms.jsx'
 
 // Import image resolver
 import { resolveImage } from '../../utils/ImageLoader.js'
@@ -339,7 +338,7 @@ const Stories = () => {
           ease: 'power3.out',
         },
         scrollTrigger: {
-          trigger: sectionRef.current,
+          trigger: cardShellRef.current,
           start: 'top 82%',
           end: 'top 38%',
           scrub: 0.9,
@@ -467,7 +466,7 @@ const Stories = () => {
 
   // Shared look for the tour shortcut pill (link or plain label)
   const tourPillClass =
-    'group inline-flex max-w-full items-center gap-2 rounded-full border border-green-300/70 bg-green-200 px-4 py-2 font-bitter text-[10px] font-black uppercase tracking-[0.14em] text-green-950 shadow-[0_12px_26px_rgba(34,197,94,0.12)]'
+    'group inline-flex max-w-full items-center gap-2 rounded-full hero-gradient-bl px-4 py-2 font-bitter text-xs font-semibold text-white'
 
   const tourPillInner = (
     <>
@@ -501,39 +500,43 @@ const Stories = () => {
       {/* ============================================================
           SECTION 1: REAL STORIES HERO
       ============================================================ */}
-      <section className="relative z-30 w-full px-4 pt-8 sm:px-6 md:pt-12">
+      <section className="relative z-30 w-full">
         <Hero />
 
-        <div className="relative mx-auto max-w-6xl">
+      </section>
+
+      <section className="relative z-30 mx-auto mt-6 w-full max-w-6xl px-4 sm:mt-10">
+        <TestimonialsSection featuredQuote={
+          <div className="relative">
           <div
             ref={cardShellRef}
-            className="overflow-hidden rounded-[2rem] border border-black/5 p-4 shadow-[0_22px_70px_rgba(0,0,0,0.10)] backdrop-blur-md sm:p-5 md:p-6 lg:p-8"
+            className="relative overflow-hidden border-x border-b border-black/10 bg-white px-5 py-8 sm:px-8 md:px-12 md:py-12"
           >
             {/* Top centered quote + latest testimonial */}
-            <div className="mx-auto mb-7 max-w-4xl text-center md:my-24">
+            <div className="grid gap-5 md:grid-cols-[72px_minmax(0,1fr)] md:gap-8">
               <img
                 ref={quoteRef}
                 src={quoteGreenIcon}
-                className="mx-auto h-12 w-12 object-contain sm:h-14 sm:w-14"
+                className="h-10 w-10 object-contain sm:h-14 sm:w-14"
                 alt=""
                 aria-hidden="true"
               />
 
               <p
                 ref={testimonialTextRef}
-                className="mt-4 font-frank text-4xl font-light leading-[0.95] tracking-[-0.04em] text-black/82 sm:text-5xl md:text-6xl lg:text-7xl"
+                className="max-w-5xl font-frank text-3xl font-medium leading-[1.12] tracking-tight text-neutral-950 sm:text-4xl lg:text-5xl"
               >
                 “{testimonial.text}”
               </p>
 
-              <div className="mx-auto mt-5 flex w-full max-w-2xl flex-col items-center gap-3 sm:mt-6 sm:flex-row sm:justify-center">
+              <div className="flex w-full flex-wrap items-center gap-3 border-t border-black/10 pt-5 md:col-start-2">
                 {/* Tour shortcut: jumps to the tour page for this review */}
                 {tourHref ? (
                   <a
                     ref={tourPillRef}
                     href={tourHref}
                     aria-label={`View tour: ${testimonial.tour}`}
-                    className={`${tourPillClass} transition duration-300 hover:-translate-y-0.5 hover:border-green-400 hover:bg-green-300/80`}
+                    className={`${tourPillClass} transition duration-300 hover:-translate-y-0.5 hover:opacity-85`}
                   >
                     {tourPillInner}
                   </a>
@@ -546,7 +549,7 @@ const Stories = () => {
                 {/* Reviewer pill: white background */}
                 <div
                   ref={reviewMetaRef}
-                  className="flex w-full max-w-md flex-wrap items-center justify-center gap-2 rounded-full border border-black/5 bg-white px-4 py-2 shadow-[0_8px_22px_rgba(0,0,0,0.06)] sm:w-auto sm:justify-start"
+                  className="flex w-full max-w-md flex-wrap items-center justify-center gap-2 px-1 py-2 sm:w-auto sm:justify-start"
                 >
                   <div className="min-w-0 text-center sm:text-left">
                     <p className="truncate font-bitter text-sm font-semibold text-black/80">
@@ -576,16 +579,8 @@ const Stories = () => {
               </div>
             </div>
           </div>
-        </div>
-      </section>
-
-      {/* ============================================================
-          SECTION 2: TESTIMONIALS + GALLERY
-      ============================================================ */}
-      <section className="relative z-30 mx-auto w-full ">
-        <TestimonialsSection />
-        {/* <ContactPlatforms className='w-5xl mx-auto ' /> */}
-        {/* Commented out leave review block – if you uncomment, update image sources similarly */}
+          </div>
+        } />
       </section>
     </div>
   )

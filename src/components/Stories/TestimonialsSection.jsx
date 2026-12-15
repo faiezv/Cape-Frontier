@@ -77,7 +77,7 @@ const StarRating = ({ rating = 5, size = "w-4 h-4" }) => {
       {[...Array(filledStars)].map((_, i) => (
         <svg
           key={`filled-${i}`}
-          className={`${size} fill-current text-yellow-400`}
+          className={`${size} fill-current text-neutral-900`}
           viewBox="0 0 20 20"
         >
           <path d="M10 15l-5.878 3.09 1.123-6.545L.489 6.91l6.572-.955L10 0l2.939 5.955 6.572.955-4.756 4.635 1.123 6.545z" />
@@ -87,7 +87,7 @@ const StarRating = ({ rating = 5, size = "w-4 h-4" }) => {
       {[...Array(emptyStars)].map((_, i) => (
         <svg
           key={`empty-${i}`}
-          className={`${size} fill-current text-gray-300`}
+          className={`${size} fill-current text-neutral-200`}
           viewBox="0 0 20 20"
         >
           <path d="M10 15l-5.878 3.09 1.123-6.545L.489 6.91l6.572-.955L10 0l2.939 5.955 6.572.955-4.756 4.635 1.123 6.545z" />
@@ -111,7 +111,7 @@ const TourReviewImage = ({ src, alt }) => {
       <div
         role="img"
         aria-label={alt}
-        className="flex h-full w-full items-center justify-center bg-green-300 text-green-900/50"
+        className="flex h-full w-full items-center justify-center bg-neutral-100 text-neutral-400"
       >
         <svg
           className="h-12 w-12"
@@ -148,7 +148,7 @@ const ReviewAvatar = ({ src, name, className = "h-9 w-9" }) => {
   if (!src || failed) {
     return (
       <div
-        className={`${className} flex shrink-0 items-center justify-center rounded-full border-2 border-white bg-green-400 text-sm font-bold text-green-950 shadow-sm`}
+        className={`${className} flex shrink-0 items-center justify-center rounded-full border-2 border-white bg-neutral-200 text-sm font-bold text-neutral-800 `}
         aria-hidden="true"
       >
         {(name || "?").charAt(0).toUpperCase()}
@@ -161,7 +161,7 @@ const ReviewAvatar = ({ src, name, className = "h-9 w-9" }) => {
       src={src}
       alt={name}
       onError={() => setFailed(true)}
-      className={`${className} shrink-0 rounded-full border-2 border-white object-cover shadow-sm`}
+      className={`${className} shrink-0 rounded-full border-2 border-white object-cover `}
       loading="lazy"
     />
   );
@@ -171,8 +171,8 @@ const ReviewAvatar = ({ src, name, className = "h-9 w-9" }) => {
 // the star rating already lives in the card body.)
 const ReviewMeta = ({ review }) => {
   return (
-    <div className="mt-auto flex items-center border-t border-green-300/60 pt-3">
-      <div className="flex min-w-0 items-center gap-2.5">
+    <div className="mt-auto flex shrink-0 items-center border-t border-neutral-200 pt-3">
+      <div className="flex w-full min-w-0 items-center gap-3">
         <ReviewAvatar
           src={resolveImage(review.avatar)}
           name={review.name}
@@ -180,11 +180,11 @@ const ReviewMeta = ({ review }) => {
         />
 
         <div className="min-w-0">
-          <p className="truncate text-sm font-semibold text-black">
+          <p className="break-words text-sm font-semibold leading-tight text-black">
             {review.name}
           </p>
 
-          <p className="truncate text-xs text-gray-600">
+          <p className="mt-1 break-words text-xs leading-snug text-gray-600">
             {review.country} · {review.date}
           </p>
         </div>
@@ -204,11 +204,11 @@ const ReadMoreButton = ({ onClick }) => (
       e.stopPropagation();
       onClick();
     }}
-    className="mb-3 flex w-fit items-center gap-1.5 text-[11px] font-black uppercase tracking-[0.14em] text-green-900 transition hover:text-green-700 md:sr-only md:focus:not-sr-only"
+    className="mb-3 flex w-fit shrink-0 items-center gap-1.5 text-xs font-semibold text-blue-700 transition hover:text-blue-600"
   >
     Read full review
     <svg
-      className="h-3.5 w-3.5"
+      className="h-3.5 w-3.5 shrink-0"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
@@ -231,43 +231,11 @@ const ReviewCardShell = ({
   cardClassName = "",
   children,
 }) => {
-  const tipRef = useRef(null);
-
-  const handleMouseMove = (e) => {
-    const tip = tipRef.current;
-    if (!tip) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    tip.style.transform = `translate(${e.clientX - rect.left + 14}px, ${
-      e.clientY - rect.top + 18
-    }px)`;
-  };
-
   return (
-    <div
-      className={`group relative ${wrapperClassName}`}
-      onClick={onClick}
-      onMouseMove={handleMouseMove}
-    >
-      {/* Blue rounded shadow behind the card */}
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-3 -bottom-2 top-6 rounded-xl bg-blue-500/45 opacity-0 blur-xl transition-opacity duration-300 md:group-hover:opacity-100"
-      />
-
-      <div
-        className={`relative z-10 flex h-full w-full flex-col overflow-hidden rounded-lg bg-green-200 shadow-md transition-all duration-300 ease-out md:cursor-pointer md:group-hover:-translate-y-1.5 md:group-hover:shadow-[0_18px_40px_rgba(37,99,235,0.25)] ${cardClassName}`}
-      >
+    <div className={`group relative ${wrapperClassName}`} onClick={onClick}>
+      <div className={`relative flex h-full w-full flex-col overflow-hidden border border-neutral-200 bg-white transition-colors duration-300 hover:border-blue-500 ${cardClassName}`}>
         {children}
       </div>
-
-      {/* Cursor tooltip (desktop only) */}
-      <span
-        ref={tipRef}
-        aria-hidden="true"
-        className="pointer-events-none absolute left-0 top-0 z-30 hidden whitespace-nowrap rounded-full bg-black/85 px-3 py-1.5 font-bitter text-[10px] font-black uppercase tracking-[0.14em] text-white opacity-0 shadow-lg transition-opacity duration-200 md:block md:group-hover:opacity-100"
-      >
-        Read full review
-      </span>
     </div>
   );
 };
@@ -283,18 +251,16 @@ const CompactReviewCard = ({ review, onOpen }) => (
         <StarRating rating={review.rating} />
       </div>
 
-      <p className="mb-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-green-900/70">
+      <p className="mb-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-neutral-500">
         {review.tour}
       </p>
 
-      <div className="mb-2 line-clamp-3 font-mont text-lg font-extrabold leading-snug tracking-tight text-black lg:text-xl">
+      <div className="mb-2 line-clamp-3 font-frank text-lg font-semibold leading-snug tracking-tight text-black lg:text-xl">
         {review.title}
       </div>
 
-      <div className="scrollbar-thin relative mb-2 h-20 overflow-y-auto pr-2">
-        <p className="text-sm leading-relaxed text-gray-800">{review.desc}</p>
-
-        <div className="pointer-events-none absolute bottom-0 left-0 right-0 h-5 bg-gradient-to-t from-green-200 to-transparent" />
+      <div className="relative mb-3">
+        <p className="line-clamp-4 text-sm leading-relaxed text-gray-800">{review.desc}</p>
       </div>
 
       <ReadMoreButton onClick={() => onOpen(review)} />
@@ -335,13 +301,13 @@ const ReviewModal = ({ review, onClose }) => {
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="relative flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl bg-green-200 shadow-2xl"
+        className="relative flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-none bg-white "
       >
         <button
           type="button"
           onClick={onClose}
           aria-label="Close review"
-          className="absolute right-3 top-3 z-30 flex h-9 w-9 items-center justify-center rounded-lg bg-white/90 text-black shadow-md transition hover:bg-white"
+          className="absolute right-3 top-3 z-30 flex h-9 w-9 items-center justify-center rounded-none bg-white/90 text-black  transition hover:bg-white"
         >
           <svg
             className="h-5 w-5"
@@ -365,12 +331,12 @@ const ReviewModal = ({ review, onClose }) => {
               <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-black/10" />
 
               <div className="absolute bottom-3 left-4 z-20 flex flex-wrap items-center gap-2">
-                <div className="rounded-md bg-white/90 px-2.5 py-1 text-xs font-bold text-black shadow-sm">
+                <div className="rounded-none bg-white/90 px-2.5 py-1 text-xs font-bold text-black ">
                   {review.tour}
                 </div>
 
                 {review.verified && (
-                  <div className="rounded-md bg-green-200 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-green-950 shadow-sm">
+                  <div className="rounded-none bg-white px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-neutral-800 ">
                     Verified
                   </div>
                 )}
@@ -381,12 +347,12 @@ const ReviewModal = ({ review, onClose }) => {
           <div className="flex flex-col gap-3 p-5 sm:p-6">
             <div className="flex items-center gap-3">
               <StarRating rating={review.rating} size="w-5 h-5" />
-              <span className="text-sm font-bold text-green-900">
+              <span className="text-sm font-bold text-blue-700">
                 {review.rating} / 5
               </span>
             </div>
 
-            <h3 className="font-mont text-2xl font-extrabold leading-snug tracking-tight text-black sm:text-3xl">
+            <h3 className="font-frank text-2xl font-semibold leading-snug tracking-tight text-black sm:text-3xl">
               {review.title}
             </h3>
 
@@ -394,7 +360,7 @@ const ReviewModal = ({ review, onClose }) => {
               {review.desc}
             </p>
 
-            <div className="flex items-center gap-3 border-t border-green-300/60 pt-3">
+            <div className="flex items-center gap-3 border-t border-neutral-200 pt-3">
               <ReviewAvatar
                 src={resolveImage(review.avatar)}
                 name={review.name}
@@ -450,7 +416,7 @@ const HdIcon = () => (
 );
 
 const DefaultNumberBadge = ({ children }) => (
-  <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-black font-frank text-xl font-black text-white shadow-[0_12px_24px_rgba(0,0,0,0.12)] sm:h-16 sm:w-16 sm:text-2xl">
+  <div className="flex h-14 w-14 items-center justify-center rounded-none bg-black font-frank text-xl font-black text-white  sm:h-16 sm:w-16 sm:text-2xl">
     {children}
   </div>
 );
@@ -519,7 +485,7 @@ const AnimatedNumberBadge = ({ children, NumberBadge }) => {
   return (
     <div
       ref={badgeRef}
-      className="relative inline-flex shrink-0 overflow-hidden rounded-xl"
+      className="relative inline-flex shrink-0 overflow-hidden rounded-none"
     >
       <NumberBadge>{children}</NumberBadge>
 
@@ -536,7 +502,7 @@ const ReviewSuccessPanel = ({ onClose }) => (
       initial={{ scale: 0.4, opacity: 0 }}
       animate={{ scale: 1, opacity: 1 }}
       transition={{ type: "spring", stiffness: 260, damping: 18 }}
-      className="flex h-16 w-16 items-center justify-center rounded-full bg-green-500 text-white shadow-[0_16px_34px_rgba(22,163,74,0.35)] sm:h-20 sm:w-20"
+      className="flex h-16 w-16 items-center justify-center rounded-full bg-blue-600 text-white  sm:h-20 sm:w-20"
     >
       <motion.svg
         width="30"
@@ -577,7 +543,7 @@ const ReviewSuccessPanel = ({ onClose }) => (
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ delay: 0.4 }}
-      className="mt-2 rounded-lg border border-black/10 px-5 py-2.5 font-bitter text-xs font-black uppercase tracking-[0.16em] text-black/60 transition hover:bg-black/[0.03]"
+      className="mt-2 rounded-none border border-black/10 px-5 py-2.5 font-bitter text-xs font-black uppercase tracking-[0.16em] text-black/60 transition hover:bg-black/[0.03]"
     >
       Close
     </motion.button>
@@ -587,7 +553,7 @@ const ReviewSuccessPanel = ({ onClose }) => (
 const labelClass =
   "mb-1.5 block font-bitter text-xs font-black uppercase tracking-[0.18em] text-black/45";
 const fieldClass =
-  "w-full rounded-lg border border-black/10 bg-black/[0.03] px-4 py-2.5 font-mont text-black outline-none transition focus:border-black/20 focus:bg-white disabled:opacity-60";
+  "w-full rounded-none border border-black/10 bg-black/[0.03] px-4 py-2.5 font-mont text-black outline-none transition focus:border-black/20 focus:bg-white disabled:opacity-60";
 
 const LeaveReviewBlock = ({
   NumberBadge = DefaultNumberBadge,
@@ -706,11 +672,11 @@ const LeaveReviewBlock = ({
     <button
       type="button"
       onClick={closeForm}
-      className="group flex items-center gap-3 rounded-lg border border-black/10 bg-white px-4 py-2 font-bitter text-xs font-black uppercase tracking-[0.18em] text-black/70 shadow-[0_12px_28px_rgba(0,0,0,0.08)] transition duration-300 hover:-translate-y-0.5 hover:border-blue-400/40 hover:text-blue-700"
+      className="group flex items-center gap-3 rounded-none border border-black/10 bg-white px-4 py-2 font-bitter text-xs font-black uppercase tracking-[0.18em] text-black/70  transition duration-300 hover:-translate-y-0.5 hover:border-blue-400/40 hover:text-blue-700"
     >
       <span>Close form</span>
 
-      <span className="flex h-8 w-8 items-center justify-center rounded-md bg-green-200 text-black transition-transform duration-300 group-hover:translate-y-0.5">
+      <span className="flex h-8 w-8 items-center justify-center rounded-none bg-white text-black transition-transform duration-300 group-hover:translate-y-0.5">
         <Chevron open />
       </span>
     </button>
@@ -725,7 +691,7 @@ const LeaveReviewBlock = ({
     >
       <div
         ref={bannerRef}
-        className="relative z-20 overflow-hidden rounded-xl border border-black/6 bg-white/88 shadow-[0_14px_34px_rgba(15,10,113,0.06)]"
+        className="relative z-20 overflow-hidden rounded-none border border-black/6 bg-white/88 "
       >
         {/* Header hidden once the submission succeeds */}
         {status !== "success" && (
@@ -783,7 +749,7 @@ const LeaveReviewBlock = ({
                 onClick={() => setIsOpen(true)}
                 whileHover={{ y: -2 }}
                 whileTap={{ scale: 0.98 }}
-                className="group relative flex w-full items-center justify-center gap-3 overflow-hidden rounded-lg hero-gradient px-6 py-4 font-frank text-base font-bold text-white shadow-[0_18px_40px_rgba(15,10,113,0.28)] transition-shadow duration-300 hover:shadow-[0_22px_48px_rgba(15,10,113,0.36)] sm:text-lg"
+                className="group relative flex w-full items-center justify-center gap-3 overflow-hidden rounded-none hero-gradient-bl px-6 py-4 font-frank text-base font-bold text-white  transition-shadow duration-300 hover: sm:text-lg"
               >
                 <span className="pointer-events-none absolute inset-y-0 left-[-40%] w-1/3 -skew-x-12 bg-white/25 transition-transform duration-700 group-hover:translate-x-[260%]" />
 
@@ -804,7 +770,7 @@ const LeaveReviewBlock = ({
 
                 <span className="tracking-[0.01em]">Write a review</span>
 
-                <span className="rounded-md bg-white/20 px-2 py-0.5 font-bitter text-[10px] font-black uppercase tracking-[0.14em]">
+                <span className="rounded-none bg-white/20 px-2 py-0.5 font-bitter text-[10px] font-black uppercase tracking-[0.14em]">
                   2 min
                 </span>
               </motion.button>
@@ -838,7 +804,7 @@ const LeaveReviewBlock = ({
                       }
                       placeholder="TOUR-H8VUM5DN"
                       disabled={status === "submitting"}
-                      className="w-full rounded-lg border border-black/10 bg-black/[0.03] px-4 py-2.5 font-mono text-base tracking-[0.14em] text-black outline-none transition focus:border-black/20 focus:bg-white disabled:opacity-60"
+                      className="w-full rounded-none border border-black/10 bg-black/[0.03] px-4 py-2.5 font-mono text-base tracking-[0.14em] text-black outline-none transition focus:border-black/20 focus:bg-white disabled:opacity-60"
                     />
 
                     <p className="mt-1.5 text-xs text-black/45">
@@ -959,7 +925,7 @@ const LeaveReviewBlock = ({
                         type="button"
                         onClick={closeForm}
                         disabled={status === "submitting"}
-                        className="rounded-lg border border-black/10 px-5 py-2.5 font-bitter text-sm font-black text-black/70 transition hover:bg-black/[0.03] disabled:opacity-60"
+                        className="rounded-none border border-black/10 px-5 py-2.5 font-bitter text-sm font-black text-black/70 transition hover:bg-black/[0.03] disabled:opacity-60"
                       >
                         Cancel
                       </button>
@@ -967,7 +933,7 @@ const LeaveReviewBlock = ({
                       <button
                         type="submit"
                         disabled={!canSubmit}
-                        className="hero-gradient rounded-lg px-5 py-2.5 font-bitter text-sm font-black text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
+                        className="hero-gradient-bl rounded-none px-5 py-2.5 font-bitter text-sm font-black text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
                       >
                         {status === "submitting"
                           ? "Submitting…"
@@ -1010,9 +976,10 @@ const useIsMobileReviews = () => {
   return isMobile;
 };
 
-const TestimonialsSection = ({ NumberBadge, onSubmitReview }) => {
+const TestimonialsSection = ({ NumberBadge, onSubmitReview, featuredQuote }) => {
   const isMobileReviews = useIsMobileReviews();
   const [activeTopReviewIndex, setActiveTopReviewIndex] = useState(0);
+  const [hoveredIndex, setHoveredIndex] = useState(null);
   const [showMoreReviews, setShowMoreReviews] = useState(false);
   const [selectedReview, setSelectedReview] = useState(null);
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -1035,7 +1002,7 @@ const TestimonialsSection = ({ NumberBadge, onSubmitReview }) => {
   useEffect(() => {
     // Pause the mobile auto-rotation while a review or the form is open.
     if (
-      !isMobileReviews ||
+      hoveredIndex !== null ||
       topReviews.length <= 1 ||
       selectedReview ||
       isFormOpen
@@ -1044,10 +1011,10 @@ const TestimonialsSection = ({ NumberBadge, onSubmitReview }) => {
 
     const interval = window.setInterval(() => {
       setActiveTopReviewIndex((current) => (current + 1) % topReviews.length);
-    }, 2600);
+    }, 6000);
 
     return () => window.clearInterval(interval);
-  }, [isMobileReviews, topReviews.length, selectedReview, isFormOpen]);
+  }, [activeTopReviewIndex, hoveredIndex, topReviews.length, selectedReview, isFormOpen]);
 
   useLayoutEffect(() => {
     if (!isMobileReviews) return;
@@ -1058,8 +1025,8 @@ const TestimonialsSection = ({ NumberBadge, onSubmitReview }) => {
     if (!track || !activeCard) return;
 
     const targetLeft =
-      activeCard.offsetLeft -
-      track.offsetLeft -
+      activeCard.getBoundingClientRect().left -
+      track.getBoundingClientRect().left + track.scrollLeft -
       (track.clientWidth - activeCard.clientWidth) / 2;
 
     track.scrollTo({
@@ -1076,106 +1043,69 @@ const TestimonialsSection = ({ NumberBadge, onSubmitReview }) => {
   }, [showMoreReviews]);
 
   return (
-    <div className="w-full px-4 py-4 font-bitter md:py-5">
+    <div className={`w-full font-bitter ${featuredQuote ? "" : "px-4 py-4 md:py-5"}`}>
       <div className="mx-auto max-w-6xl">
+        <div className="hero-gradient-bl flex items-center justify-between px-4 py-3 text-white sm:px-6">
+          <h2 className="font-frank text-lg font-medium sm:text-xl">Guest reviews</h2>
+          <div className="flex shrink-0 items-center gap-2 sm:gap-4">
+            <span className="hidden text-xs sm:inline">{reviews.length} reviews</span>
+            <span className="text-xs tabular-nums" aria-live="polite">{topReviews.length ? activeTopReviewIndex + 1 : 0} / {topReviews.length}</span>
+            <div className="flex divide-x divide-white/25 border border-white/30">
+              {[-1, 1].map((direction) => (
+                <button key={direction} type="button" disabled={topReviews.length < 2}
+                  aria-label={direction < 0 ? "Previous review" : "Next review"}
+                  onClick={() => { setHoveredIndex(null); setActiveTopReviewIndex(i => (i + direction + topReviews.length) % topReviews.length); }}
+                  className="grid h-9 w-9 place-items-center transition-colors hover:bg-white/20 focus-visible:outline focus-visible:outline-white disabled:opacity-40 sm:h-10 sm:w-10">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className={`h-5 w-5 ${direction < 0 ? "rotate-180" : ""}`} aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+        {featuredQuote}
         {/* top reviews
             mx-8 only on mobile (carousel); on md+ the row spans the full
             max-w-6xl so it lines up with the bottom row and Paystack pill. */}
         <div
           ref={topTrackRef}
-          className="-mt-28 mx-8 flex h-[32rem] snap-x snap-mandatory items-center gap-3 overflow-x-auto pb-2 [-ms-overflow-style:none] [scrollbar-width:none]
+          className="relative mt-3 flex min-w-0 snap-x snap-mandatory items-stretch gap-3 overflow-x-auto pb-2 [-ms-overflow-style:none] [scrollbar-width:none]
           md:mx-0 md:grid md:h-auto md:grid-cols-3 md:items-stretch md:gap-3 md:overflow-visible md:pb-0 [&::-webkit-scrollbar]:hidden"
         >
           {topReviews.map((review, index) => {
-            const isActiveMobile =
-              isMobileReviews && index === activeTopReviewIndex;
-
+            const expanded = index === (hoveredIndex ?? activeTopReviewIndex);
             return (
-              <div
-                key={review.id}
-                ref={(el) => {
-                  topCardRefs.current[index] = el;
-                }}
-                className={`h-[30rem] shrink-0 snap-center transition-all duration-500 ease-out md:h-full md:min-w-0 ${
-                  isMobileReviews
-                    ? isActiveMobile
-                      ? "min-w-[84vw] scale-100 opacity-100"
-                      : "min-w-[64vw] scale-[0.92] opacity-70"
-                    : ""
-                }`}
-              >
-                <ReviewCardShell
-                  wrapperClassName="h-full"
-                  cardClassName={isActiveMobile ? "shadow-xl" : ""}
-                  onClick={() =>
-                    isMobileReviews
-                      ? setActiveTopReviewIndex(index)
-                      : setSelectedReview(review)
-                  }
-                >
-                  {/* Image: only the tour + verified pills sit on it now */}
-                  <div className="relative h-40 shrink-0 overflow-hidden bg-green-300 md:h-44">
-                    <TourReviewImage
-                      src={resolveImage(review.img)}
-                      alt={review.tour}
-                    />
-
-                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-black/10" />
-
-                    <div className="absolute bottom-3 left-3 z-20 flex flex-wrap items-center gap-1.5">
-                      <div className="rounded-md bg-white/90 px-2.5 py-1 text-xs font-bold text-black shadow-sm backdrop-blur-sm">
-                        {review.tour}
-                      </div>
-
-                      {review.verified && (
-                        <div className="rounded-md bg-green-200 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-green-950 shadow-sm">
-                          Verified
-                        </div>
-                      )}
-                    </div>
+              <div key={review.id} ref={(el) => { topCardRefs.current[index] = el; }}
+                onMouseEnter={() => { if (!isMobileReviews) setHoveredIndex(index); }}
+                onMouseLeave={() => setHoveredIndex(null)}
+                onFocus={() => { if (!isMobileReviews) setHoveredIndex(index); }}
+                onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setHoveredIndex(null); }}
+                className="group relative h-[29rem] w-full min-w-0 shrink-0 snap-center overflow-hidden border border-neutral-200 bg-[#242424] md:h-[30rem] md:w-full md:min-w-0">
+                <div className={`absolute inset-x-0 top-0 overflow-hidden transition-[height] duration-[950ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${expanded ? "h-[32%] md:h-[36%]" : "h-1/2"}`}>
+                  <TourReviewImage src={resolveImage(review.img)} alt={review.tour} />
+                  <div className={`absolute bottom-3 left-3 right-3 flex flex-wrap gap-1.5 transition-[transform,opacity] duration-[800ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${expanded ? "translate-y-0 opacity-100" : "translate-y-6 opacity-0"}`}>
+                    <span className="bg-white px-2.5 py-1 text-xs font-semibold text-black">{review.tour}</span>
+                    {review.verified && <span className="bg-white px-2 py-1 text-xs text-neutral-700">Verified</span>}
                   </div>
-
-                  <div className="z-10 flex flex-grow flex-col p-4">
-                    {/* Stars moved off the photo so they're always readable */}
-                    <div className="mb-2">
-                      <StarRating rating={review.rating} />
-                    </div>
-
-                    <div
-                      className={`mb-2 line-clamp-3 font-mont text-xl font-extrabold leading-snug tracking-tight text-black transition-all duration-500 lg:text-[1.4rem] ${
-                        isMobileReviews && !isActiveMobile
-                          ? "scale-[0.96] opacity-70"
-                          : "scale-100 opacity-100"
-                      }`}
-                    >
-                      {review.title}
-                    </div>
-
-                    <div
-                      className={`scrollbar-thin relative mb-2 h-[4.5rem] overflow-hidden pr-2 transition-opacity duration-500 md:h-20 md:overflow-y-auto ${
-                        isMobileReviews && !isActiveMobile
-                          ? "opacity-45"
-                          : "opacity-100"
-                      }`}
-                    >
-                      <p className="text-sm leading-relaxed text-gray-800">
-                        {review.desc}
-                      </p>
-
-                      <div className="pointer-events-none absolute bottom-0 left-0 right-0 h-5 bg-gradient-to-t from-green-200 to-transparent" />
-                    </div>
-
+                </div>
+                <div className={`absolute inset-x-0 bottom-0 overflow-hidden transition-[height,background-color] duration-[950ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${expanded ? "h-[68%] bg-white md:h-[64%]" : "h-1/2 bg-[#242424]"}`}>
+                  <button type="button" tabIndex={expanded ? -1 : 0} onClick={() => setActiveTopReviewIndex(index)} aria-label={`Show review by ${review.name}`} className={`absolute inset-0 flex flex-col items-center justify-center gap-3 px-4 text-center text-white transition-[transform,opacity] duration-[800ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${expanded ? "pointer-events-none -translate-y-16 opacity-0" : "translate-y-0 opacity-100"}`}>
+                    <svg className="h-9 w-9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg>
+                    <span className="font-frank text-xl font-medium">{review.name}</span>
+                  </button>
+                  <div inert={!expanded ? true : undefined} className={`absolute inset-0 flex flex-col overflow-y-auto p-4 transition-[transform,opacity] duration-[800ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${expanded ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-16 opacity-0"}`}>
+                    <StarRating rating={review.rating} />
+                    <h3 className="mt-2 shrink-0 line-clamp-2 font-frank text-xl font-semibold leading-snug text-black">{review.title}</h3>
+                    <p className="my-2 min-h-0 line-clamp-3 text-sm leading-relaxed text-neutral-700">{review.desc}</p>
                     <ReadMoreButton onClick={() => setSelectedReview(review)} />
-
                     <ReviewMeta review={review} />
                   </div>
-                </ReviewCardShell>
+                </div>
               </div>
             );
           })}
         </div>
 
-        <div className="-mt-2 mb-4 flex items-center justify-center gap-1.5 md:hidden">
+        <div className="mt-3 mb-4 flex items-center justify-center gap-1.5 md:hidden">
           {topReviews.map((review, index) => (
             <button
               key={`top-review-dot-${review.id}`}
@@ -1183,7 +1113,7 @@ const TestimonialsSection = ({ NumberBadge, onSubmitReview }) => {
               onClick={() => setActiveTopReviewIndex(index)}
               className={`h-1.5 rounded-full transition-all duration-300 ${
                 index === activeTopReviewIndex
-                  ? "w-7 bg-green-700"
+                  ? "w-7 bg-blue-700"
                   : "w-2 bg-black/20"
               }`}
               aria-label={`Show top review ${index + 1}`}
@@ -1193,7 +1123,7 @@ const TestimonialsSection = ({ NumberBadge, onSubmitReview }) => {
 
         {/* bottom reviews: next 4 (md and up; mobile keeps the carousel only) */}
         {bottomReviews.length > 0 && (
-          <div className="mt-3 hidden grid-cols-2 gap-3 md:grid lg:grid-cols-4">
+          <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {bottomReviews.map((review) => (
               <CompactReviewCard
                 key={review.id}
@@ -1206,7 +1136,7 @@ const TestimonialsSection = ({ NumberBadge, onSubmitReview }) => {
 
         {/* collapsible: anything past 7 reviews; hidden entirely for 3 or fewer */}
         {showSeeMore && (
-          <div className="hidden md:block">
+          <div>
             <div
               className={`grid transition-[grid-template-rows,opacity] duration-500 ease-out ${
                 showMoreReviews
@@ -1217,7 +1147,7 @@ const TestimonialsSection = ({ NumberBadge, onSubmitReview }) => {
             >
               {/* Extra side/bottom padding so the blue hover glow isn't clipped */}
               <div className="-mx-3 min-h-0 overflow-hidden px-3">
-                <div className="grid grid-cols-2 gap-3 pb-6 pt-3 lg:grid-cols-4">
+                <div className="grid grid-cols-1 gap-3 pb-6 pt-3 sm:grid-cols-2 lg:grid-cols-4">
                   {extraReviews.map((review) => (
                     <CompactReviewCard
                       key={review.id}
@@ -1234,7 +1164,7 @@ const TestimonialsSection = ({ NumberBadge, onSubmitReview }) => {
                 type="button"
                 onClick={() => setShowMoreReviews((current) => !current)}
                 aria-expanded={showMoreReviews}
-                className="group flex items-center gap-3 rounded-lg border border-black/10 bg-white px-4 py-2.5 text-xs font-black uppercase tracking-[0.18em] text-black/70 shadow-[0_12px_28px_rgba(0,0,0,0.08)] transition duration-300 hover:-translate-y-0.5 hover:border-green-500/50 hover:text-green-800"
+                className="group flex items-center gap-3 rounded-none border border-black/10 bg-white px-4 py-2.5 text-xs font-black uppercase tracking-[0.18em] text-black/70  transition duration-300 hover:-translate-y-0.5 hover:border-blue-500 hover:text-blue-700"
               >
                 <span>
                   {showMoreReviews
@@ -1242,7 +1172,7 @@ const TestimonialsSection = ({ NumberBadge, onSubmitReview }) => {
                     : `See more reviews (${extraReviews.length})`}
                 </span>
 
-                <span className="flex h-7 w-7 items-center justify-center rounded-md bg-green-200 text-black">
+                <span className="flex h-7 w-7 items-center justify-center rounded-none bg-white text-black">
                   <Chevron open={showMoreReviews} />
                 </span>
               </button>
@@ -1260,25 +1190,7 @@ const TestimonialsSection = ({ NumberBadge, onSubmitReview }) => {
 
       <ReviewModal review={selectedReview} onClose={closeModal} />
 
-      <style>{`
-        .scrollbar-thin::-webkit-scrollbar {
-          width: 4px;
-        }
 
-        .scrollbar-thin::-webkit-scrollbar-track {
-          background: #bbf7d0;
-          border-radius: 4px;
-        }
-
-        .scrollbar-thin::-webkit-scrollbar-thumb {
-          background: #4ade80;
-          border-radius: 4px;
-        }
-
-        .scrollbar-thin::-webkit-scrollbar-thumb:hover {
-          background: #22c55e;
-        }
-      `}</style>
     </div>
   );
 };

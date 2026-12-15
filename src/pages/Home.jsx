@@ -199,11 +199,11 @@ const Home = () => {
         </section>
 
 
-        <section id="stories" className="relative z-26">
+        <section id="about" className="relative z-26">
           <Stories />
         </section>
         <section
-          id="about"
+          id=""
           ref={aboutRef}
           className={`relative z-20  rounded-t-[2rem] bg-white text-black transition-opacity duration-200 ${
             heroReady ? "opacity-100" : "opacity-0"

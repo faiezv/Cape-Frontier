@@ -4,7 +4,6 @@ import { Link, useLocation } from "react-router-dom";
 import { WhatsAppIcon, WHATSAPP_URL } from "./WhatsApp";
 import { resolveImage } from "../utils/ImageLoader.js";
 import { site } from "../utils/siteConfig.js";
-import TourSelect from "./Tours/TourSelect.jsx";
 
 // ============================================================
 // CONFIG
@@ -529,11 +528,12 @@ function SiteFooter({
           .sf-fade { animation: sf-fade .2s ease-out both; }
           .sf-pop { animation: sf-pop .25s cubic-bezier(.2,.7,.2,1) both; }
         }
-        @media (min-width: 1024px) and (max-height: 800px) {
-          #site-footer .sf-main { padding-block: clamp(12px, 2.4dvh, 24px); }
+        @media (min-width: 1024px) and (max-height: 850px) {
+          #site-footer .sf-main { padding-block: 8px; }
           #site-footer #footer-brand-heading { font-size: clamp(2.25rem, min(5.5vw, 8.5dvh), 5rem); }
           #site-footer .sf-browse { margin-top: 12px; }
-          #site-footer .sf-practical { padding-block: 12px; }
+          #site-footer .sf-practical { padding-block: 10px; }
+          #site-footer .sf-main .sf-browse { min-height: 40px; padding-block: 8px; }
           #site-footer .sf-affiliations { padding-block: 12px; }
           #site-footer .sf-affiliations img { height: 44px; }
           #site-footer .sf-bottom { padding-top: 8px; padding-bottom: max(8px, env(safe-area-inset-bottom)); }
@@ -561,26 +561,26 @@ function SiteFooter({
       <footer
         id="site-footer"
         aria-labelledby="site-footer-heading"
-        className={`relative isolate flex lg:min-h-[100dvh] w-full max-w-full shrink-0 flex-col overflow-hidden bg-blue-700 pt-8 lg:pt-[calc(var(--navbar-height,5.5rem)+0.75rem)] text-white  ${className}`}
+        className={`relative isolate flex lg:h-[100dvh] lg:min-h-0 w-full max-w-full shrink-0 flex-col overflow-hidden bg-blue-700 pt-8 lg:pt-[max(var(--navbar-height,5.5rem),5.5rem)] text-white  ${className}`}
       >
         <h2 id="site-footer-heading" className="sr-only">
           {BRAND_NAME} site footer
         </h2>
 
         <div className="flex min-h-0 w-full flex-1 flex-col justify-between gap-0 px-5 sm:px-8 lg:px-14 xl:px-20">
-          {/* ── MAIN: headline + browse | tour select + contact ── */}
-          <div className="sf-main grid flex-1 content-center gap-5 lg:gap-16 pb-7 pt-3 lg:grid-cols-[1.15fr_1fr] lg:py-10 lg:items-center">
-            <div className="min-w-0">
+          {/* ── MAIN: headline + browse | brand emblem ── */}
+          <div className="sf-main relative grid min-h-0 flex-1 items-center gap-6 overflow-hidden pb-6 pt-0 lg:grid-cols-[1.15fr_1fr] lg:gap-4 lg:grid-rows-[minmax(0,1fr)] lg:pt-2 lg:pb-2">
+            <div className="relative z-10 min-w-0">
               <p
                 id="footer-brand-heading"
                 className="font-frank text-[clamp(2rem,8vw,4rem)] font-bold leading-[0.95] tracking-tight text-white lg:text-[clamp(2.75rem,min(6.5vw,11vh),7rem)]"
               >
-                Explore beyond the ordinary.
+                Explore beyond<br className="hidden lg:block" /> the ordinary.
               </p>
 
               <Link
                 to="/tours"
-                className={`sf-browse group mt-6 hidden min-h-12 lg:inline-flex items-center justify-center gap-2 rounded-full border border-blue-200 px-7 py-3 font-bitter text-sm font-bold text-white transition duration-200 hover:bg-blue-600 active:scale-[0.98] motion-reduce:transition-none lg:mt-[3vh] ${focusRingLight}`}
+                className={`sf-browse group mt-6 inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-blue-200 px-7 py-3 font-bitter text-sm font-bold text-white transition duration-200 hover:bg-blue-600 active:scale-[0.98] motion-reduce:transition-none lg:mt-[3vh] ${focusRingLight}`}
               >
                 Browse all tours
                 <Icon
@@ -592,19 +592,22 @@ function SiteFooter({
 
             </div>
 
-            <div className="min-w-0">
-              {/* TourSelect sits straight on the blue (no white card);
-                  its own outer padding is cancelled so only its pill shows. */}
-              <div className="[&>div:first-child]:p-0">
-                <TourSelect />
+            <div className="relative isolate flex min-w-0 items-center justify-center lg:h-full lg:min-h-0 lg:justify-end">
+              <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 flex items-center justify-center lg:justify-end">
+                <div className="aspect-square w-[85%] max-w-[30rem] rounded-full border border-white/10" />
+                <div className="absolute left-0 right-0 top-1/2 border-t border-white/10" />
               </div>
-
-
+              <img
+                src="/assets/brand/logo-cf-cropped.webp"
+                alt={BRAND_NAME}
+                className="relative h-[clamp(13rem,65vw,22rem)] w-full object-contain lg:h-full lg:max-h-[min(42dvh,32rem)] lg:w-full lg:object-right"
+                decoding="async"
+              />
             </div>
           </div>
 
           {/* Practical information, grouped separately from the tour CTA. */}
-          <div className="sf-practical grid gap-6 lg:gap-7 border-t border-white/20 py-6 lg:grid-cols-[1.15fr_1fr] lg:gap-16">
+          <div className="sf-practical grid shrink-0 gap-6 border-t border-white/30 py-6 lg:grid-cols-[1.15fr_1fr] lg:gap-16">
             <div>
               <nav aria-labelledby="footer-policies" className="">
                 <h3

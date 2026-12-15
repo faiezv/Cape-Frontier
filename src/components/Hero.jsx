@@ -652,10 +652,10 @@ const Hero = () => {
         {/* Bottom scroll CTA - a real link, so it works without JS too */}
         <a
           ref={scrollRef}
-          href="#featured-tours"
+          href="#about"
           onClick={(e) => {
             e.preventDefault();
-            safeScroll("featured-tours");
+            safeScroll("about");
           }}
           className="absolute bottom-0 left-0 z-30 flex w-full max-w-full items-center justify-center overflow-hidden border-t border-white/10 bg-[linear-gradient(90deg,#002dcb_0%,#0938ef_50%,#002dcb_100%)] px-4 py-3 text-sm font-medium text-white/95 shadow-[0_-8px_30px_rgba(0,0,0,0.16)] backdrop-blur-md sm:py-4 sm:text-base md:text-lg"
         >

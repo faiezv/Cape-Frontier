@@ -3,6 +3,10 @@
 > AI agent for overall site.
 
 # COMPLETE (No Ticket)
+> Update promo banner
+> The Capetonian page.
+> Remove and replace TourSelect 'white-strip' Hero and SiteFooter.
+
 
 # COMPLETE
 - TCK-006

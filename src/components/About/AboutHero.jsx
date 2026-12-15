@@ -115,11 +115,11 @@ const prefersReducedMotion = () => {
 // -----------------------------------------------------------------------------
 // Hero
 // -----------------------------------------------------------------------------
-const Hero = () => {
+const AboutHero = () => {
   const sectionRef = useRef(null);
   const frameRef = useRef(null);
-  const mediaRef = useRef(null);
   const dimRef = useRef(null);
+  const detailsRef = useRef(null);
   const [slideIndex, setSlideIndex] = useState(0);
 
   const scrollToSection = useCallback((primaryId, fallbackId = null) => {
@@ -127,7 +127,7 @@ const Hero = () => {
       document.getElementById(primaryId) ||
       (fallbackId ? document.getElementById(fallbackId) : null);
     if (!target) return;
-    const y = target.getBoundingClientRect().top + window.scrollY;
+    const y = target.getBoundingClientRect().top + window.scrollY - (primaryId === "about-hero-details" ? 112 : 0);
     if (window.lenis) {
       window.lenis.scrollTo(y, { duration: 0.85, force: true });
       return;
@@ -149,76 +149,72 @@ const Hero = () => {
     return () => window.clearInterval(id);
   }, []);
 
-  // Scrubbed scroll: side padding 20rem -> 4rem, image dims, slight settle
+  // Inset the image as scrolling completes, without resizing or scaling it.
   useLayoutEffect(() => {
     gsap.registerPlugin(ScrollTrigger);
-
     const section = sectionRef.current;
     const frame = frameRef.current;
-    const media = mediaRef.current;
     const dim = dimRef.current;
-    if (!section || !frame || !media || !dim) return undefined;
+    if (!section || !frame || !dim) return undefined;
 
     const mm = gsap.matchMedia();
-
-    mm.add(
-      {
-        xl: "(min-width: 1280px)",
-        lg: "(min-width: 1024px) and (max-width: 1279px)",
-        md: "(min-width: 640px) and (max-width: 1023px)",
-        reduce: "(prefers-reduced-motion: reduce)",
-      },
-      (ctx) => {
-        const { xl, lg, md, reduce } = ctx.conditions;
-
-        // Start / end side padding per breakpoint (20rem -> 4rem on desktop)
-        const from = xl ? "20rem" : lg ? "12rem" : md ? "5rem" : "1rem";
-        const to = xl ? "4rem" : lg ? "3rem" : md ? "1.5rem" : "0.5rem";
-
-        if (reduce) {
-          gsap.set(frame, { paddingLeft: to, paddingRight: to });
-          gsap.set(dim, { opacity: 0.45 });
-          return undefined;
-        }
-
-        const tl = gsap.timeline({
-          defaults: { ease: "none" },
-          scrollTrigger: {
-            trigger: section,
-            start: 0,
-            end: () => `+=${window.innerHeight * 0.7}`,
-            scrub: 0.6,
-            invalidateOnRefresh: true,
-          },
-        });
-
-        tl.fromTo(
-          frame,
-          { paddingLeft: from, paddingRight: from },
-          { paddingLeft: to, paddingRight: to },
-          0,
-        )
-          .fromTo(dim, { opacity: 0.3 }, { opacity: 0.6 }, 0)
-          .fromTo(media, { scale: 1.06 }, { scale: 1 }, 0);
-
-        return undefined;
-      },
-    );
-
+    mm.add({ all: "(min-width: 0px)", reduce: "(prefers-reduced-motion: reduce)" }, (ctx) => {
+      const inset = () => Math.min(frame.clientWidth * (window.innerWidth < 640 ? 0.04 : 0.06), 160);
+      const finalClip = () => `inset(0px ${inset()}px 0px ${inset()}px)`;
+      if (ctx.conditions.reduce) {
+        gsap.set(frame, { clipPath: finalClip() });
+        gsap.set(dim, { opacity: 0.45 });
+        return;
+      }
+      gsap.timeline({
+        defaults: { ease: "none" },
+        scrollTrigger: {
+          trigger: frame,
+          start: "top 95%",
+          end: "top 25%",
+          scrub: true,
+          invalidateOnRefresh: true,
+        },
+      })
+        .fromTo(frame, { clipPath: "inset(0px 0px 0px 0px)" }, { clipPath: finalClip }, 0)
+        .fromTo(dim, { opacity: 0.3 }, { opacity: 0.6 }, 0);
+    });
     return () => mm.revert();
   }, []);
 
   return (
-    <section ref={sectionRef} className="relative z-20 w-full">
+    <section ref={sectionRef} className="relative z-20 w-full !mt-0 !pt-0">
+      <style>{`
+        @keyframes aboutHeroShine { 0% { transform: translateX(-150%) skewX(-24deg); } 68%, 100% { transform: translateX(550%) skewX(-24deg); } }
+        @keyframes aboutHeroArrow { from { transform: translateY(-2px); } to { transform: translateY(4px); } }
+        @media (prefers-reduced-motion: reduce) { .about-hero-shine, .about-hero-arrow { animation: none !important; } }
+      `}</style>
+      <a
+        href="#about-hero-details"
+        onClick={(e) => {
+          if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+          if (!detailsRef.current) return;
+          e.preventDefault();
+          scrollToSection("about-hero-details");
+        }}
+        className="relative z-30 flex w-full min-w-0 items-center justify-center overflow-hidden border-t border-white/10 bg-[linear-gradient(90deg,#002dcb_0%,#0938ef_50%,#002dcb_100%)] px-4 py-3 font-frank text-sm font-medium text-white/95 shadow-[0_-8px_30px_rgba(0,0,0,0.16)] backdrop-blur-md sm:py-4 sm:text-base md:text-lg"
+      >
+        <span aria-hidden="true" className="about-hero-shine pointer-events-none absolute inset-y-0 left-[-30%] w-[26%] bg-[linear-gradient(90deg,transparent,rgba(255,255,255,0.24),transparent)]" style={{ animation: "aboutHeroShine 3.4s linear infinite" }} />
+        <span className="relative z-10 flex min-w-0 items-center justify-center gap-3 text-center leading-snug sm:gap-6">
+          Explore beyond the ordinary.
+          <svg aria-hidden="true" className="about-hero-arrow h-5 w-5 shrink-0" style={{ animation: "aboutHeroArrow 0.95s ease-in-out infinite alternate" }} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="m6 9 6 6 6-6" /></svg>
+        </span>
+      </a>
       {/* ---------------------------------------------------------------- */}
-      {/* Image frame — padding is scrubbed by GSAP (classes = SSR start)  */}
+      {/* Image frame — fixed dimensions, scroll-driven clipping  */}
       {/* ---------------------------------------------------------------- */}
       <div
         ref={frameRef}
-        className="w-full px-4 pt-4 sm:px-[5rem] lg:px-[12rem] xl:px-[20rem]"
+        className="mt-6 w-full sm:mt-10"
+        style={{ clipPath: "inset(0px)" }}
       >
-        <div className="relative h-[68svh] min-h-[440px] w-full overflow-hidden rounded-3xl bg-neutral-900 shadow-[0_16px_40px_rgba(0,0,0,0.14)] lg:min-h-[500px]">
-          <div ref={mediaRef} className="absolute inset-0 will-change-transform">
+        <div className="relative flex min-h-[max(440px,68svh)] w-full items-center justify-center overflow-hidden bg-neutral-900 lg:min-h-[max(500px,68svh)]">
+          <div className="absolute inset-0">
             {exploreSlides.map((item, index) => (
               <img
                 key={item.img}
@@ -243,9 +239,9 @@ const Hero = () => {
           />
 
           {/* Centered copy: the page H1 */}
-          <div className="absolute inset-0 flex items-center justify-center px-6">
-            <div className="w-full max-w-[36rem] text-center">
-              <h1 className="font-bitter text-3xl font-bold leading-[1.12] tracking-tight text-white drop-shadow-[0_2px_16px_rgba(0,0,0,0.35)] sm:text-4xl lg:text-5xl">
+          <div className="relative z-10 flex w-full items-center justify-center px-[max(2rem,9vw)] py-12 sm:py-16">
+            <div className="w-full min-w-0 max-w-4xl text-center">
+              <h1 className="font-frank text-[clamp(1.85rem,4.5vw,4.5rem)] font-semibold leading-[1.12] tracking-[-0.025em] text-white [overflow-wrap:anywhere]">
                 {h1Parts.map((part, i) => (
                   <span key={part} className="block">
                     {part}
@@ -253,7 +249,7 @@ const Hero = () => {
                   </span>
                 ))}
               </h1>
-              <p className="mx-auto mt-4 max-w-md font-mont text-sm leading-relaxed text-white/85 sm:text-base">
+              <p className="mx-auto mt-5 max-w-xl font-bitter text-sm leading-relaxed text-white sm:text-base">
                 {copy.mobileDesc}
               </p>
 
@@ -261,14 +257,14 @@ const Hero = () => {
                 <button
                   type="button"
                   onClick={scrollToContact}
-                  className="inline-flex items-center rounded-xl border-2 border-black bg-white px-5 py-3 font-mont text-sm font-semibold text-black transition hover:bg-neutral-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:px-6 sm:py-3.5 sm:text-base"
+                  className="inline-flex items-center rounded-full border border-white bg-white px-5 py-3 font-bitter text-sm font-semibold text-black transition hover:bg-neutral-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:px-6 sm:py-3.5 sm:text-base"
                 >
                   <span>Contact us</span>
                 </button>
 
                 <Link
                   to="/tours"
-                  className="hero-gradient-bl inline-flex items-center gap-2 rounded-xl px-5 py-3 font-mont text-sm font-semibold text-white transition hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:px-6 sm:py-3.5 sm:text-base"
+                  className="hero-gradient-bl inline-flex items-center gap-2 rounded-full px-5 py-3 font-bitter text-sm font-semibold text-white transition hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:px-6 sm:py-3.5 sm:text-base"
                 >
                   <span>Start your journey</span>
                   <ArrowIcon />
@@ -277,50 +273,33 @@ const Hero = () => {
             </div>
           </div>
         </div>
+
       </div>
 
-      <div className="mx-auto w-full max-w-6xl px-4 pb-10 sm:px-6 lg:px-8">
-        {/* Standfirst between image and columns (keyword-rich H2, centered) */}
-        <div className="mx-auto mt-10 max-w-2xl text-center sm:mt-14">
-          <h2 className="font-bitter text-2xl font-bold leading-tight tracking-tight text-neutral-950 sm:text-3xl">
+      <div id="about-hero-details" ref={detailsRef} className="mx-auto w-full max-w-6xl scroll-mt-28 p-4 my-12">
+        <div className="grid items-start gap-5 lg:grid-cols-2 lg:gap-14">
+          <h2 className="min-w-0 max-w-2xl font-frank text-3xl font-semibold leading-[1.15] tracking-[-0.035em] text-neutral-950 sm:text-4xl lg:text-5xl">
             {copy.intro.title}
           </h2>
-          <p className="mt-3 font-mont text-base leading-relaxed text-neutral-700">
+          <p className="font-bitter text-sm leading-[1.8] text-neutral-700 sm:text-base">
             {copy.intro.body}
           </p>
         </div>
-
-        {/* ---------------------------------------------------------------- */}
-        {/* Newspaper columns (all SEO copy lives here, statically rendered) */}
-        {/* ---------------------------------------------------------------- */}
-        <div className="mt-10 border-t-2 border-black pt-6 sm:mt-14">
-          <div className="grid gap-8 md:grid-cols-3 md:gap-0 md:divide-x md:divide-black/15">
-            <article className="md:pr-8">
-              <p className="font-mont text-[15px] leading-[1.75] text-neutral-800 first-letter:float-left first-letter:mr-2 first-letter:font-bitter first-letter:text-5xl first-letter:font-bold first-letter:leading-[0.85] md:text-justify md:hyphens-auto">
-                {leadSlide.desc}
-              </p>
+        <div className="hero-gradient-bl mt-8 h-[3px] w-full lg:mt-12" aria-hidden="true" />
+        <div className="mt-5 grid grid-cols-1 gap-3 md:grid-cols-3 md:gap-4">
+          {[leadSlide, ...articleSlides].map((item, index) => (
+            <article key={item.title} className="group relative flex min-w-0 flex-col overflow-hidden border border-neutral-200 bg-neutral-50 p-5 transition-colors duration-300 hover:border-blue-600/50 hover:bg-white sm:p-7">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="mb-4 h-8 w-8 text-neutral-900 transition-transform duration-500 ease-out motion-safe:group-hover:-translate-y-1">
+                {index === 0 ? <><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></> : index === 1 ? <><path d="m2 19 7-12 4 7 3-5 6 10H2Z"/><path d="m7 10 2 2 2-2"/></> : <><circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2M16 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 4v2"/></>}
+              </svg>
+              <h2 className="mb-3 font-frank text-xl font-semibold leading-[1.2] tracking-tight text-neutral-950 sm:text-2xl">{item.title}</h2>
+              <p className="font-bitter text-sm leading-[1.8] text-neutral-700 sm:text-base">{item.desc}</p>
             </article>
-
-            {articleSlides.map((item, index) => (
-              <article
-                key={item.title}
-                className={`border-t border-black/15 pt-8 md:border-t-0 md:pt-0 ${
-                  index === 0 ? "md:px-8" : "md:pl-8"
-                }`}
-              >
-                <h2 className="font-bitter text-xl font-bold leading-snug tracking-tight text-neutral-950">
-                  {item.title}
-                </h2>
-                <p className="mt-3 font-mont text-[15px] leading-[1.75] text-neutral-700 md:text-justify md:hyphens-auto">
-                  {item.desc}
-                </p>
-              </article>
-            ))}
-          </div>
+          ))}
         </div>
       </div>
     </section>
   );
 };
 
-export default Hero;
+export default AboutHero;

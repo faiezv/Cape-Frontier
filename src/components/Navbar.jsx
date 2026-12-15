@@ -19,7 +19,7 @@ const navItems = [
   // { label: "Stories", target: "Stories", icon: "stories" },
   { label: "Gallery", target: "/gallery", icon: "gallery" },
   { label: "Tours", target: "/tours", icon: "tours" },
-  { label: "FAQ", target: "/policies", icon: "faq" },
+  { label: "Policy", target: "/policies", icon: "faq" },
   { label: "The Capetonian", target: "/the-capetonian", icon: "the-capetonian" },
 ];
 
@@ -225,7 +225,7 @@ const Navbar = ({ displayedPath }) => {
   const location = useLocation();
   const shownPath = displayedPath ?? location.pathname;
   const onToursNow =
-    location.pathname === "/tours" || location.pathname === "/gallery";
+    location.pathname === "/tours" || location.pathname === "/gallery" || location.pathname === "/the-capetonian";
 
   const mode = useTransitionMode();
   const reduceMotion = useReducedMotion();
@@ -259,7 +259,10 @@ const Navbar = ({ displayedPath }) => {
     };
   }, [location.pathname]);
 
-  const whiteLogo = (onToursNow && !pastTop) || overFooter;
+  const whiteLogo =
+  location.pathname === "/the-capetonian" ||
+  (onToursNow && !pastTop) ||
+  overFooter;
   // The delayed recolour only applies to the /tours transition; over the
   // footer the logo flips immediately.
   const logoDelay =
@@ -280,6 +283,31 @@ const Navbar = ({ displayedPath }) => {
   const [hoverIndex, setHoverIndex] = useState(null);
   const [pendingSection, setPendingSection] = useState(null);
   const [activeMega, setActiveMega] = useState(null);
+
+  const desktopNavRef = useRef(null);
+  const [navIndicator, setNavIndicator] = useState(null);
+
+  useEffect(() => {
+    const nav = desktopNavRef.current;
+    if (!nav) return;
+    const update = () => {
+      const button = nav.querySelector('[aria-current="page"]');
+      if (!button || !button.offsetWidth) {
+        setNavIndicator(null);
+        return;
+      }
+      const first = button === nav.querySelector('button:first-of-type');
+      const last = button === nav.querySelector('button:last-of-type');
+      const left = first ? 0 : button.offsetLeft;
+      const right = last ? nav.clientWidth : button.offsetLeft + button.offsetWidth;
+      setNavIndicator({ left, width: right - left, first, last });
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(nav);
+    nav.querySelectorAll('button').forEach(button => observer.observe(button));
+    return () => observer.disconnect();
+  }, [shownPath, isTours]);
 
   const navbarRef = useRef(null);
   const accentRef = useRef(null);
@@ -883,9 +911,20 @@ const Navbar = ({ displayedPath }) => {
             {/* DESKTOP NAV PILL */}
             <Collapse open={!isTours} display="hidden md:grid" pad="right">
               <nav
-                className="flex shrink-0 items-center gap-1 rounded-full bg-blue-600 px-4 shadow-[0_8px_30px_rgba(0,0,0,0.16)] lg:gap-2 lg:px-8"
+                ref={desktopNavRef}
+                className="relative isolate flex shrink-0 items-stretch overflow-hidden rounded-full bg-blue-600 pl-3 pr-1 shadow-[0_8px_30px_rgba(0,0,0,0.16)] lg:pl-5 lg:pr-2"
                 aria-label="Desktop navigation"
               >
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-y-0 z-0 bg-white transition-[left,width,opacity,clip-path] duration-[400ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+                  style={{
+                    left: navIndicator?.left ?? 0,
+                    width: navIndicator?.width ?? 0,
+                    opacity: navIndicator ? 1 : 0,
+                    clipPath: `polygon(${navIndicator?.first ? "0px" : "12px"} 0, 100% 0, ${navIndicator?.last ? "100%" : "calc(100% - 12px)"} 100%, 0 100%)`,
+                  }}
+                />
                 {navItems.map((item, index) => (
                   <button
                     key={item.label}
@@ -897,19 +936,14 @@ const Navbar = ({ displayedPath }) => {
                         ? scheduleCloseMega
                         : () => setHoverIndex(null)
                     }
-                    className="rounded-full px-2.5 py-2 text-sm font-bold text-white transition-all duration-300 hover:bg-white/20 hover:text-white lg:px-4"
+                    aria-current={isItemActive(item.target) ? "page" : undefined}
+                    className={`relative z-10 whitespace-nowrap px-4 py-2 text-sm font-bold transition-colors duration-300 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-current lg:px-5 ${
+                      isItemActive(item.target)
+                        ? "text-blue-600"
+                        : "text-white hover:text-white/75"
+                    }`}
                   >
-                    <span className="relative inline-flex items-center">
-                      {item.label}
-
-                      <span
-                        className={`absolute -bottom-1 left-0 h-[2px] rounded-full bg-white transition-all duration-300 ${
-                          hoverIndex === index
-                            ? "w-full opacity-100"
-                            : "w-0 opacity-0"
-                        }`}
-                      />
-                    </span>
+                    {item.label}
                   </button>
                 ))}
               </nav>

@@ -26,10 +26,6 @@ const About = () => {
         <Tours />
       </section> */}
 
-      {/* Featured tours, then payment trust note, in one container */}
-      <section className="relative z-20 w-full ">
-          <PaystackSupported />
-      </section>
 
       <section className="relative z-20 w-full scroll-mt-24 mb-16">
         <WhatMakesUsDifferent />
