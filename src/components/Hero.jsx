@@ -669,7 +669,7 @@ const Hero = () => {
             <div className="flex gap-6">
               <span>Explore beyond the ordinary.</span>
               <span ref={arrowRef}>
-                <ArrowDown className="h-5 w-5 -translate-y-1" />
+                <ArrowDown className="h-5 w-5 -translate-y-1 " />
               </span>
             </div>
           </div>
