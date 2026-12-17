@@ -20,7 +20,7 @@ const navItems = [
   { label: "Gallery", target: "/gallery", icon: "gallery" },
   { label: "Tours", target: "/tours", icon: "tours" },
   { label: "Policy", target: "/policies", icon: "faq" },
-  { label: "The Capetonian", target: "/the-capetonian", icon: "the-capetonian" },
+  { label: "Accommodation", target: "/the-capetonian", icon: "the-capetonian" },
 ];
 
 // Policy shortcuts shown in the mobile sidebar

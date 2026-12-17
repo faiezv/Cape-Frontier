@@ -6486,7 +6486,7 @@ export const tours = [
       },
     ], {
       promoPrice: 2500,
-      promoDescription: "Promotional offer still continues.",
+      promoDescription: "All entry fees included. Promotional offer still continues. ",
       promoNote: "Children 5–11: R1,900",
       promoOrder: 2,
     }),
