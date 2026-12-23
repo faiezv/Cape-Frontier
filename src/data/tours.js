@@ -4384,690 +4384,6 @@ export const tours = [
     ],
   },
   // =========================================== PACKAGES
-  // Cape Town City Tour
-  // {
-  //   id: 14,
-
-  //   type: TOUR_TYPES.PACKAGES,
-  //   category: TOUR_MODIFIERS.FULL_DAY,
-
-  //   title: "Cape Town City Tour",
-  //   slug: "full-day-cape-town-city-tour",
-  //   canonicalPath: "/tours/full-day-cape-town-city-tour",
-  //   childFriendly: true,
-
-  //   seo: {
-  //     title: "Full-Day Cape Town City Tour | Cape Frontier Tours",
-  //     description:
-  //       "Explore Cape Town's history, culture and iconic landmarks on a private full-day city tour visiting Truth Coffee, District Six Museum, Slave Lodge, Castle of Good Hope, Bo-Kaap, Afrogem and Table Mountain.",
-  //     keywords: [
-  //       "Cape Town city tour",
-  //       "full day Cape Town tour",
-  //       "Cape Town private tour",
-  //       "Cape Town historical tour",
-  //       "District Six Museum",
-  //       "Slave Lodge Cape Town",
-  //       "Castle of Good Hope",
-  //       "Bo-Kaap tour",
-  //       "Table Mountain tour",
-  //       "Cape Town cultural tour",
-  //       "Cape Town family tour",
-  //       "Cape Town sightseeing",
-  //     ],
-  //   },
-
-  //   workflow: defaultWorkflow,
-
-  //   image: getCoverImage(`${PENINSULA_PACKAGE_ONE_BASE}`),
-  //   // image: 'src/assets/images/tours/packages/cape-town-city-tour/3.webp',
-  //   images: packageGallery(
-  //     PENINSULA_PACKAGE_ONE_BASE,
-  //     PENINSULA_1_DESTINATIONS,
-  //     3,
-  //   ),
-  //   imageFolder: "packages/cape-town-city-tour",
-  //   destinationGalleries: packageDestinationGalleries(
-  //     PENINSULA_PACKAGE_ONE_BASE,
-  //     PENINSULA_1_DESTINATIONS,
-  //     3,
-  //   ),
-  //   videos: [],
-
-  //   location: "Cape Town, South Africa",
-  //   duration: "Full Day / Approximately 9 Hours",
-  //   daysRequired: 1,
-  //   combinable: false,
-
-  //   priceBase: 1950,
-  //   minPeople: 2,
-
-  //   pricing: [
-  //     {
-  //       category: "Adults — 1–3 Guests",
-  //       pricePerPerson: 1950,
-  //       note: "Private tour. Includes all adult/child entry fees.",
-  //     },
-  //     {
-  //       category: "Children (12 - 17 years)",
-  //       pricePerPerson: 1000,
-  //       note: "Most popular option. Includes all entry fees.",
-  //     },
-  //     {
-  //       category: "Children under 12.",
-  //       pricePerPerson: 1000,
-  //       note: "Includes all entry fees.",
-  //     },
-  //   ],
-
-  //   additionalPricing: [],
-
-  //   /*
-  //    * NOTE:
-  //    * The supplied prices are TOTAL GROUP PRICES, not per-person prices.
-  //    * Your current groupPricing schema uses `perPerson`.
-  //    *
-  //    * If your checkout supports total group pricing, use:
-  //    *
-  //    * pricingMode: "total"
-  //    *
-  //    * and rename `perPerson` to `totalPrice`.
-  //    */
-  //   groupPricing: {
-  //     enabled: true,
-  //     icon: "/icons/savemore.png",
-
-  //     tiers: [
-  //       {
-  //         minPeople: 2,
-  //         maxPeople: 3,
-  //         perPerson: 1950,
-  //         label: "2–3 Guests",
-  //         note: "Includes ALL adult/child entry fees.",
-  //       },
-  //       {
-  //         minPeople: 4,
-  //         maxPeople: 7,
-  //         perPerson: 1550,
-  //         label: "4–7 Guests",
-  //         note: "Most popular option. Includes ALL entry fees.",
-  //       },
-  //       {
-  //         minPeople: 8,
-  //         maxPeople: 12,
-  //         perPerson: 1350,
-  //         label: "8–12 Guests",
-  //         note: "Includes ALL entry fees.",
-  //       },
-  //     ],
-  //   },
-
-  //   description:
-  //     "Discover the history, culture and iconic landmarks of Cape Town on a private full-day city experience. Begin with artisan coffee at the famous Truth Coffee before exploring some of the city's most important heritage sites, including District Six Museum, the Slave Lodge and the Castle of Good Hope. Continue through the colourful streets of Bo-Kaap, experience South Africa's gemstone industry at Afrogem, and finish the day at Table Mountain for panoramic views across Cape Town, the Atlantic Ocean and surrounding mountains. This experience combines Cape Town's complex history, vibrant communities, creative culture and spectacular scenery into one comprehensive private city tour.",
-
-  //   highlights: [
-  //     {
-  //       text: "Truth Coffee — artisan coffee and iconic steampunk interior",
-  //     },
-  //     {
-  //       text: "District Six Museum — powerful stories of forced removals, displacement and community resilience",
-  //     },
-  //     {
-  //       text: "Slave Lodge — explore the history of slavery and its impact on South African society",
-  //     },
-  //     {
-  //       text: "Adderley Street Flower Market — colourful historic flower market and local vendors",
-  //     },
-  //     {
-  //       text: "Castle of Good Hope — South Africa's oldest surviving colonial building",
-  //     },
-  //     {
-  //       text: "Bo-Kaap — colourful streets, Cape Malay heritage and Auwal Masjid",
-  //     },
-  //     {
-  //       text: "Afrogem — South African gemstone education, jewellery craftsmanship and showroom",
-  //     },
-  //     {
-  //       text: "Table Mountain — cableway experience and panoramic views over Cape Town",
-  //     },
-  //   ],
-
-  //   included: [
-  //     {
-  //       text: "Private vehicle",
-  //     },
-  //     {
-  //       text: "Professional driver-guide",
-  //     },
-  //     {
-  //       text: "Bottled water",
-  //     },
-  //     {
-  //       text: "ALL entry fees for every person",
-  //     },
-  //     {
-  //       text: "All listed attraction visits",
-  //     },
-  //   ],
-
-  //   excluded: [
-  //     {
-  //       text: "Lunch",
-  //     },
-  //     {
-  //       text: "Snacks",
-  //     },
-  //     {
-  //       text: "Drinks at Truth Coffee",
-  //     },
-  //     {
-  //       text: "Personal purchases",
-  //     },
-  //     {
-  //       text: "Flowers",
-  //     },
-  //     {
-  //       text: "Souvenirs",
-  //     },
-  //     {
-  //       text: "Jewellery at Afrogem",
-  //     },
-  //     {
-  //       text: "Additional snacks or beverages",
-  //     },
-  //   ],
-
-  //   pickupOptions: [
-  //     "Cape Town CBD",
-  //     "Green Point",
-  //     "Sea Point",
-  //     "V&A Waterfront",
-  //     "Custom pickup on request",
-  //   ],
-
-  //   requirements: [],
-
-  //   arrangements: {
-  //     availability: "Available year-round",
-  //     duration: "Approximately 9 hours",
-  //     operatingTime: "08:00 – 17:00",
-  //     departure: "08:00",
-  //     return: "17:00",
-  //     location: "Cape Town City Centre and surrounding areas",
-
-  //     clothing: [
-  //       "Comfortable walking shoes",
-  //       "Light jacket",
-  //       "Sunscreen",
-  //       "Hat",
-  //       "Camera or phone",
-  //       "Optional small backpack",
-  //     ],
-
-  //     thingsToBring: [
-  //       "Camera or phone",
-  //       "Sunscreen",
-  //       "Hat",
-  //       "Comfortable walking shoes",
-  //       "Small backpack",
-  //     ],
-
-  //     passengerPolicy: "",
-
-  //     notes: [
-  //       "Table Mountain Cableway is weather-dependent",
-  //       "Some attractions involve walking and uneven surfaces",
-  //       "Lunch is not included",
-  //       "Attraction opening hours may affect the exact itinerary",
-  //     ],
-  //   },
-
-  //   weatherPolicy: {
-  //     summary:
-  //       "The tour operates in most weather conditions, but Table Mountain Cableway is weather-dependent. Cape Town weather can change quickly, so guests should bring a light jacket and sun protection.",
-
-  //     items: [
-  //       {
-  //         text: "Table Mountain Cableway is weather-dependent",
-  //       },
-  //       {
-  //         text: "Cape Town weather can change quickly",
-  //       },
-  //       {
-  //         text: "Bring a light jacket and sun protection",
-  //       },
-  //       {
-  //         text: "Walking portions may be adjusted depending on weather conditions",
-  //       },
-  //     ],
-  //   },
-
-  //   cancellationPolicy: {
-  //     summary:
-  //       "Cancellations should be made at least 24 hours before the tour. Late cancellations may result in forfeiture of the refund.",
-
-  //     items: [
-  //       {
-  //         text: "Cancellations must be made at least 24 hours before departure",
-  //       },
-  //       {
-  //         text: "Late cancellations may result in forfeiture of the refund",
-  //       },
-  //     ],
-  //   },
-
-  //   safetyPolicy: {
-  //     summary:
-  //       "Guests should follow the instructions of their driver-guide and attraction staff throughout the tour, particularly during walking sections and at Table Mountain.",
-
-  //     items: [
-  //       {
-  //         text: "Follow instructions from your driver-guide",
-  //       },
-  //       {
-  //         text: "Follow attraction safety instructions",
-  //       },
-  //       {
-  //         text: "Take care on uneven and cobbled surfaces",
-  //       },
-  //       {
-  //         text: "Bo-Kaap includes steep and cobbled streets",
-  //       },
-  //       {
-  //         text: "Castle of Good Hope includes uneven historic surfaces",
-  //       },
-  //       {
-  //         text: "Table Mountain conditions can change quickly",
-  //       },
-  //     ],
-  //   },
-
-  //   stops: [
-  //     {
-  //       id: "pickup",
-  //       name: "Hotel Pickup",
-  //       time: "Flexible",
-  //       duration: "30 minutes",
-  //       note: "Air‑conditioned transfer",
-  //       description:
-  //         "Enjoy convenient hotel pickup from Cape Town CBD, Green Point, or Sea Point before travelling to Langa Township.",
-  //       exactLocation: mapLocation({
-  //         label: "Cape Town Pickup Area",
-  //         address: "Cape Town, South Africa",
-  //         query: "Cape Town",
-  //       }),
-  //       images: [],
-  //       touristComments: [],
-  //     },
-  //     {
-  //       id: "Truth Coffee",
-  //       name: "Truth Coffee Stop",
-  //       description:
-  //         "Truth Coffee is consistently ranked among the world's best coffee shops. Its striking steampunk interior, featuring brass pipes, vintage machinery and leather seating, creates a theatrical atmosphere and reflects Cape Town's modern creative culture.",
-
-  //       time: "08:00",
-  //       duration: "35 min",
-
-  //       type: "food",
-  //       optional: false,
-
-  //       image: "",
-
-  //       highlights: [
-  //         "Freshly roasted artisan coffee",
-  //         "Insight into Cape Town's contemporary food and design scene",
-  //         "Relaxed introduction to the day's historical experiences",
-  //         "Photo opportunities inside the iconic steampunk décor",
-  //       ],
-  //     },
-
-  //     {
-  //       title: "District Six Museum",
-  //       name: "District Six Museum",
-  //       description:
-  //         "District Six Museum preserves the stories of one of Cape Town's most important historic communities. The museum documents the forced removal of more than 60,000 residents during apartheid through personal artefacts, street signs, maps and oral histories.",
-
-  //       time: "08:35",
-  //       duration: "1 hr 25 min",
-
-  //       type: "heritage",
-  //       optional: false,
-
-  //       image: "",
-
-  //       highlights: [
-  //         "Stories of former District Six residents",
-  //         "Original street maps and community history",
-  //         "Personal artefacts and oral histories",
-  //         "Insight into forced removals and community resilience",
-  //       ],
-  //     },
-
-  //     {
-  //       title: "Slave Lodge",
-  //       name: "Slave Lodge",
-  //       description:
-  //         "The Slave Lodge is one of South Africa's oldest buildings and explores the history and experiences of enslaved people brought to the Cape from East Africa, Madagascar, India and Southeast Asia.",
-
-  //       time: "10:00",
-  //       duration: "1 hr 10 min",
-
-  //       type: "heritage",
-  //       optional: false,
-
-  //       image: "",
-
-  //       highlights: [
-  //         "Exhibitions on slavery and identity",
-  //         "Artefacts showing the daily lives of enslaved people",
-  //         "Multimedia displays explaining global slave routes",
-  //         "Educational reflection on colonial history",
-  //       ],
-  //     },
-
-  //     {
-  //       title: "Adderley Street Flower Market",
-  //       name: "Adderley Street Flower Market",
-  //       description:
-  //         "Visit one of Cape Town's historic flower markets and experience the colourful stalls and generations-old tradition of local flower sellers in the city centre.",
-
-  //       time: "11:10",
-  //       duration: "30 min",
-
-  //       type: "culture",
-  //       optional: false,
-
-  //       image: "",
-
-  //       highlights: [
-  //         "Roses, proteas, fynbos and seasonal flowers",
-  //         "Interaction with local flower sellers",
-  //         "Colourful street-level photography",
-  //         "Opportunity to support local vendors",
-  //       ],
-  //     },
-
-  //     {
-  //       title: "Castle of Good Hope",
-  //       name: "Castle of Good Hope",
-  //       description:
-  //         "Built between 1666 and 1679, the Castle of Good Hope is the oldest surviving colonial building in South Africa. Explore its courtyard, bastions and historic rooms while learning about early Cape settlement and military history.",
-
-  //       time: "11:40",
-  //       duration: "1 hr 20 min",
-
-  //       type: "heritage",
-  //       optional: false,
-
-  //       image: "",
-
-  //       highlights: [
-  //         "Historic courtyard and bastions",
-  //         "Early Dutch settlement history",
-  //         "Military history of the Cape",
-  //         "Historic architecture and photography",
-  //         "Optional dungeon experience",
-  //       ],
-  //     },
-
-  //     {
-  //       title: "Lunch Break",
-  //       name: "Lunch Break",
-  //       description:
-  //         "Enjoy a relaxed lunch break at one of Cape Town's popular eateries. Guests can choose from Cape Malay, international or casual dining options.",
-
-  //       time: "13:00",
-  //       duration: "1 hour",
-
-  //       type: "meal",
-  //       optional: true,
-
-  //       image: "",
-
-  //       options: [
-  //         "Eastern Food Bazaar",
-  //         "Bo-Kaap Kombuis",
-  //         "Company's Garden Restaurant",
-  //         "Swan Café",
-  //       ],
-
-  //       highlights: [
-  //         "Choice of Cape Malay, international or casual dining",
-  //         "Time to rest after the morning's historical experiences",
-  //         "Opportunity to explore local flavours",
-  //       ],
-  //     },
-
-  //     {
-  //       name: "Bo-Kaap Walking Tour",
-  //       title: "Bo-Kaap Walking Tour",
-  //       description:
-  //         "Explore the colourful streets of Bo-Kaap, the heart of Cape Malay culture. Discover the neighbourhood's Islamic heritage, colourful houses, cobbled streets and cultural traditions.",
-
-  //       time: "14:10",
-  //       duration: "1 hour",
-
-  //       type: "culture",
-  //       optional: false,
-
-  //       image: "",
-
-  //       highlights: [
-  //         "Walking tour through colourful streets",
-  //         "Visit to Auwal Masjid",
-  //         "Cape Malay cultural storytelling",
-  //         "Photography at iconic houses",
-  //       ],
-
-  //       optionalActivities: ["Bo-Kaap Museum"],
-  //     },
-
-  //     {
-  //       title: "Afrogem",
-  //       name: "Afrogem",
-  //       description:
-  //         "Visit Afrogem, a South African gemstone and jewellery manufacturer showcasing locally sourced gems including diamonds, tanzanite and semi-precious stones.",
-
-  //       time: "15:10",
-  //       duration: "40 min",
-
-  //       type: "shopping",
-  //       optional: false,
-
-  //       image: "",
-
-  //       highlights: [
-  //         "Gemstone education",
-  //         "Showroom experience",
-  //         "Jewellery crafting demonstrations",
-  //         "South African gemstone industry insight",
-  //         "Shopping opportunity",
-  //       ],
-  //     },
-
-  //     {
-  //       title: "Table Mountain",
-  //       name: "Table Mountain",
-  //       description:
-  //         "Finish the day at Cape Town's most iconic landmark. Ride the Table Mountain Cableway to the summit and enjoy panoramic views over Cape Town, Robben Island, Lion's Head, Camps Bay and the Twelve Apostles.",
-
-  //       time: "15:50",
-  //       duration: "1 hr 10 min",
-
-  //       type: "scenic",
-  //       optional: false,
-
-  //       image: "",
-
-  //       highlights: [
-  //         "Table Mountain Cableway",
-  //         "360-degree panoramic views",
-  //         "Scenic viewpoints",
-  //         "Light walking at the summit",
-  //         "Excellent photography opportunities",
-  //       ],
-
-  //       notes: ["Weather-dependent experience"],
-  //     },
-
-  //     {
-  //       name: "Hotel Drop-off",
-  //       title: "Drop-off",
-  //       description:
-  //         "Return to the agreed drop-off location in Cape Town after completing the city tour.",
-
-  //       time: "17:00",
-  //       duration: "",
-
-  //       type: "transfer",
-  //       optional: false,
-
-  //       image: "",
-  //     },
-  //   ],
-  //   // routeInformation: {
-  //   //   title: "Cape Town City Tour Route",
-  //   //   description:
-  //   //     "A private full-day Cape Town experience combining heritage, culture, shopping and Table Mountain.",
-  //   //   items: [
-  //   //     "Truth Coffee",
-  //   //     "District Six Museum",
-  //   //     "Slave Lodge",
-  //   //     "Adderley Street Flower Market",
-  //   //     "Castle of Good Hope",
-  //   //     "Bo-Kaap",
-  //   //     "Afrogem",
-  //   //     "Table Mountain",
-  //   //   ],
-  //   // },
-  //   accommodation: {
-  //     included: false,
-  //     type: "",
-  //     description: "",
-  //   },
-
-  //   needToKnow: [
-  //     {
-  //       text: "Table Mountain Cableway is weather-dependent",
-  //     },
-  //     {
-  //       text: "Lunch is not included in the tour price",
-  //     },
-  //     {
-  //       text: "Drinks at Truth Coffee are not included",
-  //     },
-  //     {
-  //       text: "Personal purchases, flowers, souvenirs and jewellery are not included",
-  //     },
-  //     {
-  //       text: "Bo-Kaap includes steep and cobbled streets",
-  //     },
-  //     {
-  //       text: "Castle of Good Hope includes uneven historic surfaces",
-  //     },
-  //     {
-  //       text: "Table Mountain requires light walking at the summit",
-  //     },
-  //     {
-  //       text: "Optional visit to Bo-Kaap Museum",
-  //     },
-  //     {
-  //       text: "The itinerary may be adjusted according to attraction operating hours and weather",
-  //     },
-  //   ],
-
-  //   faqs: [
-  //     {
-  //       question: "How long is the Cape Town City Tour?",
-
-  //       answer:
-  //         "The tour operates approximately from 08:00 to 17:00, making it a full-day Cape Town experience.",
-  //     },
-
-  //     {
-  //       question: "What is included in the tour price?",
-
-  //       answer:
-  //         "The tour includes a private vehicle, professional driver-guide, bottled water, all entry fees and all listed attraction visits.",
-  //     },
-
-  //     {
-  //       question: "Is lunch included?",
-
-  //       answer:
-  //         "No. Lunch is not included. Guests can choose from several recommended restaurants and cafés during the scheduled lunch break.",
-  //     },
-
-  //     {
-  //       question: "Is Truth Coffee included?",
-
-  //       answer:
-  //         "The visit to Truth Coffee is included, but drinks and personal purchases are not included.",
-  //     },
-
-  //     {
-  //       question: "Is Table Mountain included?",
-
-  //       answer:
-  //         "Yes. The Table Mountain Cableway experience is included in the tour price, subject to weather and cableway operating conditions.",
-  //     },
-
-  //     {
-  //       question: "Can children join the tour?",
-
-  //       answer:
-  //         "Yes. The private group prices include both adult and child entry fees.",
-  //     },
-
-  //     {
-  //       question: "Is this a private tour?",
-
-  //       answer:
-  //         "Yes. This is a private tour with a dedicated vehicle and professional driver-guide.",
-  //     },
-
-  //     {
-  //       question: "What should I wear?",
-
-  //       answer:
-  //         "Wear comfortable walking shoes and bring a light jacket, sunscreen and a hat. A small backpack is optional.",
-  //     },
-
-  //     {
-  //       question: "Is the tour wheelchair friendly?",
-
-  //       answer:
-  //         "Several attractions are wheelchair accessible, including Truth Coffee, the Slave Lodge, the Flower Market, Afrogem and the Table Mountain Cableway. District Six Museum and the Castle of Good Hope have some accessibility limitations, while Bo-Kaap has steep and cobbled streets.",
-  //     },
-
-  //     {
-  //       question: "Can we visit the Bo-Kaap Museum?",
-
-  //       answer:
-  //         "Yes. A visit to the Bo-Kaap Museum can be included as an optional stop depending on timing and operating hours.",
-  //     },
-  //   ],
-
-  //   tags: [
-  //     "Cape Town",
-  //     "Cape Town City Tour",
-  //     "Full Day",
-  //     "Private Tour",
-  //     "District Six",
-  //     "Slave Lodge",
-  //     "Castle of Good Hope",
-  //     "Bo-Kaap",
-  //     "Table Mountain",
-  //     "Truth Coffee",
-  //     "Afrogem",
-  //     "Cape Malay",
-  //     "History",
-  //     "Heritage",
-  //     "Culture",
-  //     "Family Friendly",
-  //     "Wheelchair Accessible",
-  //     "Sightseeing",
-  //   ],
-  // },  
   // Robben Island & Table Mountain Venture
   {
     // id: 33,
@@ -6424,12 +5740,12 @@ export const tours = [
     type: TOUR_TYPES.PACKAGES,
     category: TOUR_MODIFIERS.FULL_DAY,
     title: "Cape Peninsula Tour",
-    slug: "peninsula-tour-2",
-    canonicalPath: "/tours/peninsula-tour-2",
+    slug: "peninsula-tour",
+    canonicalPath: "/tours/peninsula-tour",
     childFriendly: true,
 
     seo: {
-      title: "Cape Peninsula Tour 2 | Premium Full-Day Cape Town Route",
+      title: "Cape Peninsula Tour | Premium Full-Day Cape Town Route",
       description:
         "A premium Cape Peninsula route featuring Sea Point, Camps Bay, Chapman’s Peak, Cape Point, Boulders Beach, and Simon’s Town.",
       keywords: [
@@ -11452,7 +10768,7 @@ export const tours = [
   },
   // 3-Day / 2-Night Garden Route & Safari Escape
   {
-    id: 27, 
+    id: 27,
     type: TOUR_TYPES.PACKAGES,
     category: TOUR_MODIFIERS.MULTI_DAY,
 
@@ -11484,8 +10800,8 @@ export const tours = [
     workflow: defaultWorkflow,
 
     image:
-      "/src/assets/images/tours/packages/3-day-garden-route-safari-escape/4.webp", 
-    images: getTourImages("packages/3-day-garden-route-safari-escape", 4), 
+      "/src/assets/images/tours/packages/3-day-garden-route-safari-escape/4.webp",
+    images: getTourImages("packages/3-day-garden-route-safari-escape", 4),
     imageFolder: "packages/3-day-garden-route-safari-escape",
     videos: [],
 
@@ -13095,7 +12411,7 @@ export const tours = [
     priceBase: 24000,
     minPeople: 2,
     minAge: 5,
-    childFriendly: true, 
+    childFriendly: true,
     daysInAdvance: 30,
 
     pricing: [
@@ -13725,7 +13041,7 @@ export const tours = [
 
     image:
       "/src/assets/images/tours/packages/5-day-garden-route-gondwana-big-5-safari/1.webp", // TODO
-    images: getTourImages("packages/5-day-garden-route-gondwana-big-5-safari", 5), 
+    images: getTourImages("packages/5-day-garden-route-gondwana-big-5-safari", 5),
     imageFolder: "packages/5-day-garden-route-gondwana-big-5-safari",
     videos: [],
 
@@ -14140,9 +13456,9 @@ export const tours = [
             title: "Tsitsikama Manor",
             location: "Tsitsikamma, Garden Route",
             availabilityNote:
-              "Also listed in the source: Tsitsikamma Village Inn.", 
+              "Also listed in the source: Tsitsikamma Village Inn.",
             options: ["Breakfast included"],
-            image: "/src/assets/images/accomodation/tsitsikama-manor.webp", 
+            image: "/src/assets/images/accomodation/tsitsikama-manor.webp",
           },
         },
 
@@ -15087,7 +14403,7 @@ export const tours = [
   },
   // 4 Day Garden Route Tour: Oudtshoorn, Big 5 Safari & Knysna from Cape Town
   {
-    id: 32, 
+    id: 32,
     type: TOUR_TYPES.PACKAGES,
     category: TOUR_MODIFIERS.MULTI_DAY,
 
@@ -15849,8 +15165,6 @@ export const tours = [
       "South Africa",
     ],
   },
-
-
 ];
 
 // Compatibility with existing tour cards that read tour.onPromo.

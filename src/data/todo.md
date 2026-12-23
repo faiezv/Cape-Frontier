@@ -3,9 +3,6 @@
 > AI agent for overall site.
 
 # COMPLETE (No Ticket)
-> Update promo banner
-> The Capetonian page.
-> Remove and replace TourSelect 'white-strip' Hero and SiteFooter.
 
 
 # COMPLETE
@@ -16,5 +13,11 @@
 > Price changes (6 changes made).
 > Reworked activities component to not use images.
 - R820.00 - from R1920.00 - 11 Decemeber 2026
+
+- TCK-007
+> Update promo banner
+> The Capetonian page.
+> Remove and replace TourSelect 'white-strip' Hero and SiteFooter.
+- R1,100.00. 
 
 
