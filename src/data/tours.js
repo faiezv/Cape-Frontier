@@ -1153,14 +1153,14 @@ export const tours = [
     daysRequired: 0.5,
     combinable: true,
 
-    priceBase: 2900,
+    priceBase: 3250,
     minPeople: 1,
     baseCurrency: "ZAR",
 
     pricing: [
       {
         category: "Adults",
-        pricePerPerson: 2900,
+        pricePerPerson: 3250,
         note: "2-hour self-drive experience.",
       },
     ],
@@ -1253,9 +1253,9 @@ export const tours = [
     arrangements: {
       availability: "Available all year",
       duration: "2 hours",
-      operatingTime: "17h00 - 19h00",
-      departure: "17h00",
-      return: "19h15",
+      operatingTime: "17:00 - 19:00",
+      departure: "17:00",
+      return: "19:00",
       location: "Foreshore, Cape Town, 8001",
 
       clothing: ["Comfortable clothing", "Closed shoes", "Warm jacket"],
@@ -1319,7 +1319,7 @@ export const tours = [
       {
         id: "foreshore-departure",
         name: "Foreshore Departure",
-        time: "17h00",
+        time: "17:00",
         duration: "2 hours",
         note: "Departure from the Foreshore, Cape Town.",
         description:
@@ -1338,7 +1338,7 @@ export const tours = [
         duration: "15 min",
         note: "Return after the sunset drive.",
         description:
-          "Return the Cobra after the drive. The advertised driving experience runs from 17h00 to 19h00, with return scheduled for 19h15.",
+          "Return the Cobra after the drive. The advertised driving experience runs from 17:00 to 19:00.",
         exactLocation: mapLocation({
           label: "Foreshore, Cape Town",
           address: "Foreshore, Cape Town, 8001, South Africa",
@@ -1443,7 +1443,7 @@ export const tours = [
       {
         question: "How long is the Cobra Sundowner?",
         answer:
-          "The sunset drive is 2 hours, from 17h00 to 19h00, with return scheduled for 19h15.",
+          "The sunset drive is 2 hours, from 17:00 to 19:00.",
       },
       {
         question: "Who drives the Cobra?",
@@ -1565,19 +1565,19 @@ export const tours = [
       "/src/assets/videos/tours/adrenaline/cobra/VID 5.mp4",
     ],
     location: "Foreshore, Cape Town, 8001",
-    duration: "24 hours (Collect 08:30 • Return Next Day 08:30)",
+    duration: "24 hours (Collect 09:00 • Return Next Day 09:00)",
     daysRequired: 1,
     combinable: false,
 
-    priceBase: 6400,
+    priceBase: 6900,
     minPeople: 1,
     baseCurrency: "ZAR",
 
     pricing: [
       {
         category: "Adults",
-        pricePerPerson: 6400,
-        note: "Includes one free passenger. 24-hour rental: 08:30 – 08:30.",
+        pricePerPerson: 6900,
+        note: "Includes one free passenger. 24-hour rental: 09:00 – 09:00.",
       },
     ],
 
@@ -1660,9 +1660,9 @@ export const tours = [
     arrangements: {
       availability: "All year round",
       duration: "24 hours",
-      operatingTime: "08:30 – 08:30",
-      departure: "08:30",
-      return: "08:30 (next day)",
+      operatingTime: "09:00 – 09:00",
+      departure: "09:00",
+      return: "09:00 (next day)",
       location: "Foreshore, Cape Town, 8001",
 
       clothing: ["Comfortable clothing", "Closed shoes", "Warm jacket"],
@@ -1716,7 +1716,7 @@ export const tours = [
       {
         id: "collection",
         name: "Collection & Orientation",
-        time: "08:30",
+        time: "09:00",
         duration: "30 min",
         note: "Paperwork, safety briefing, and orientation",
         description:
@@ -1748,7 +1748,7 @@ export const tours = [
       {
         id: "return",
         name: "Vehicle Return",
-        time: "08:30 (next day)",
+        time: "09:00 (next day)",
         duration: "15 min",
         note: "Return after 24 hours",
         description:
@@ -1824,7 +1824,7 @@ export const tours = [
       {
         text: "Please arrive 30 minutes early for paperwork, safety briefing, and full orientation",
       },
-      { text: "Rental duration: 08:30 – 08:30 (24 hours)" },
+      { text: "Rental duration: 09:00 – 09:00 (24 hours)" },
       { text: "130 km free mileage included" },
       { text: "Additional mileage: R20.00 per km" },
       { text: "Fuel must be replenished on return" },
@@ -1842,7 +1842,7 @@ export const tours = [
     faqs: [
       {
         question: "How long is the rental?",
-        answer: "The rental is 24 hours, from 08:30 to 08:30 the next day.",
+        answer: "The rental is 24 hours, from 09:00 to 09:00 the next day.",
       },
       {
         question: "Who drives the Cobra?",
@@ -1956,14 +1956,14 @@ export const tours = [
     daysRequired: 1,
     combinable: false,
 
-    priceBase: 4500,
+    priceBase: 4850,
     minPeople: 1,
     baseCurrency: "ZAR",
 
     pricing: [
       {
         category: "Adults",
-        pricePerPerson: 4500,
+        pricePerPerson: 4850,
         note: "8-hour experience. Includes one free passenger.",
       },
     ],
@@ -3727,22 +3727,22 @@ export const tours = [
     daysRequired: 0.5,
     combinable: true,
 
-    priceBase: 1990,
+    priceBase: 1250,
     minPeople: 2,
 
     pricing: [
       {
         category: "Adults",
-        pricePerPerson: 1990,
+        pricePerPerson: 1250,
         note: "",
       },
       {
-        category: "Children (5–17 years)",
-        pricePerPerson: 995,
+        category: "Children (3–17 years)",
+        pricePerPerson: 875,
         note: "",
       },
       {
-        category: "Children (0–4 years)",
+        category: "Children (0–2 years)",
         pricePerPerson: 0,
         note: "Free of charge",
       },
